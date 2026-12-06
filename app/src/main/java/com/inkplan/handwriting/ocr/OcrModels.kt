@@ -21,16 +21,31 @@ enum class OcrEngineUsed(val displayName: String, val taskSource: String) {
     MLKIT_CHINESE("Google ML Kit 中文离线引擎", TaskSource.OCR_MLKIT)
 }
 
+enum class OcrFallbackReason {
+    MISSING_PPOCR_MODELS,
+    PPOCR_RUNTIME_ERROR
+}
+
+enum class PpOcrModelSource {
+    IMPORTED,
+    BUNDLED,
+    INCOMPLETE,
+    MISSING
+}
+
 data class OcrRecognitionResult(
     val boxes: List<OcrBox>,
     val engineUsed: OcrEngineUsed,
     val elapsedMs: Long,
-    val fallbackNotice: String? = null
+    val fallbackNotice: String? = null,
+    val fallbackReason: OcrFallbackReason? = null,
+    val fallbackDetail: String? = null
 )
 
 data class PpOcrModelStatus(
     val isReady: Boolean,
     val sourceLabel: String,
+    val source: PpOcrModelSource,
     val hasDet: Boolean,
     val hasRec: Boolean,
     val hasKeys: Boolean,

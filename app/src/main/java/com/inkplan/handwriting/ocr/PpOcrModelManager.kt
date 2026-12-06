@@ -37,6 +37,7 @@ class PpOcrModelManager(context: Context) {
             return PpOcrModelStatus(
                 isReady = true,
                 sourceLabel = "已加载本地导入模型",
+                source = PpOcrModelSource.IMPORTED,
                 hasDet = true,
                 hasRec = true,
                 hasKeys = true,
@@ -63,6 +64,7 @@ class PpOcrModelManager(context: Context) {
             return PpOcrModelStatus(
                 isReady = true,
                 sourceLabel = "已就绪（APK 内置模型）",
+                source = PpOcrModelSource.BUNDLED,
                 hasDet = true,
                 hasRec = true,
                 hasKeys = true,
@@ -70,13 +72,15 @@ class PpOcrModelManager(context: Context) {
             )
         }
 
+        val isIncomplete = hasImpDet || hasImpRec || hasImpKeys
         return PpOcrModelStatus(
             isReady = false,
-            sourceLabel = if (hasImpDet || hasImpRec || hasImpKeys) {
+            sourceLabel = if (isIncomplete) {
                 "本地模型不完整（还需补齐缺失文件）"
             } else {
                 "未安装 PP-OCR 模型（当前由内置 ML Kit 离线兜底）"
             },
+            source = if (isIncomplete) PpOcrModelSource.INCOMPLETE else PpOcrModelSource.MISSING,
             hasDet = hasImpDet || hasAssetDet,
             hasRec = hasImpRec || hasAssetRec,
             hasKeys = hasImpKeys || hasAssetKeys,

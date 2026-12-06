@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -34,12 +36,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.inkplan.handwriting.data.OcrEngineMode
 import com.inkplan.handwriting.data.PaperEnhanceMode
+import com.inkplan.handwriting.i18n.AppLanguage
+import com.inkplan.handwriting.i18n.LocalAppStrings
 import com.inkplan.handwriting.ocr.PpOcrModelManager
 import com.inkplan.handwriting.ocr.PpOcrModelStatus
 import com.inkplan.handwriting.ui.components.InkButton
@@ -52,10 +55,12 @@ import com.inkplan.handwriting.ui.theme.LocalInkColors
 @Composable
 fun SettingsScreen(
     darkTheme: Boolean,
+    appLanguage: AppLanguage,
     ocrEngineMode: OcrEngineMode,
     defaultEnhanceMode: PaperEnhanceMode,
     ppOcrStatus: PpOcrModelStatus,
     onToggleTheme: () -> Unit,
+    onSelectAppLanguage: (AppLanguage) -> Unit,
     onSelectOcrEngineMode: (OcrEngineMode) -> Unit,
     onSelectDefaultEnhanceMode: (PaperEnhanceMode) -> Unit,
     onImportModelFile: (Uri, PpOcrModelManager.ModelSlot) -> Unit,
@@ -64,6 +69,7 @@ fun SettingsScreen(
     onImportBackupJson: (jsonText: String, replaceExisting: Boolean) -> Unit
 ) {
     val colors = LocalInkColors.current
+    val strings = LocalAppStrings.current
     val clipboard = LocalClipboardManager.current
 
     var pendingSlot by remember { mutableStateOf<PpOcrModelManager.ModelSlot?>(null) }
@@ -85,11 +91,52 @@ fun SettingsScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // Language Selector
+        item(key = "language") {
+            InkCard {
+                Text(
+                    text = strings.languageSectionTitle,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.fg
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = strings.languageSectionDesc,
+                    fontSize = 12.sp,
+                    color = colors.fgSecondary
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AppLanguage.entries.forEach { lang ->
+                        InkChip(
+                            text = lang.nativeLabel,
+                            selected = appLanguage == lang,
+                            onClick = { onSelectAppLanguage(lang) }
+                        )
+                    }
+                }
+                if (appLanguage == AppLanguage.SYSTEM) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = strings.languageSystemSubtitle(appLanguage.resolve().nativeLabel),
+                        fontSize = 11.sp,
+                        color = colors.fgMuted
+                    )
+                }
+            }
+        }
+
         // Dual OCR Engine Selection
         item(key = "ocr_mode") {
             InkCard {
                 Text(
-                    text = "离线 OCR 引擎模式（免费 · 零云端调用）",
+                    text = strings.ocrModeSectionTitle,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.fg
@@ -117,20 +164,20 @@ fun SettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = mode.label,
+                                    text = strings.engineModeLabel(mode),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.fg
                                 )
                                 Text(
-                                    text = if (selected) "● 当前" else "○",
+                                    text = if (selected) strings.currentSelectionTag else "○",
                                     fontSize = 12.sp,
                                     color = if (selected) colors.fg else colors.fgMuted
                                 )
                             }
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = mode.description,
+                                text = strings.engineModeDesc(mode),
                                 fontSize = 11.sp,
                                 color = colors.fgSecondary
                             )
@@ -144,14 +191,13 @@ fun SettingsScreen(
         item(key = "ppocr_models") {
             InkCard {
                 Text(
-                    text = "双引擎模型状态与本地导入",
+                    text = strings.dualEngineModelsTitle,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.fg
                 )
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // ML Kit status
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -163,19 +209,20 @@ fun SettingsScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Google ML Kit 中文离线模型",
+                            text = strings.mlkitCardTitle,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.fg
                         )
                         Text(
-                            text = "已内置在安装包内，无需联网与 Google Play 服务",
+                            text = strings.mlkitCardDesc,
                             fontSize = 11.sp,
                             color = colors.fgSecondary
                         )
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "已就绪",
+                        text = strings.readyBadge,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.fg
@@ -184,16 +231,15 @@ fun SettingsScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // PP-OCR status
                 val sizeMb = String.format("%.1f MB", ppOcrStatus.totalBytes / (1024f * 1024f))
                 Text(
-                    text = "PP-OCR (v4 / v5) ONNX 模型",
+                    text = strings.ppocrCardTitle,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.fg
                 )
                 Text(
-                    text = "${ppOcrStatus.sourceLabel}${if (ppOcrStatus.totalBytes > 0) " · $sizeMb" else ""}",
+                    text = "${strings.ppOcrStatusLabel(ppOcrStatus.source)}${if (ppOcrStatus.totalBytes > 0) " · $sizeMb" else ""}",
                     fontSize = 11.sp,
                     color = colors.fgSecondary
                 )
@@ -216,20 +262,20 @@ fun SettingsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "${if (ready) "✓ " else "○ "}${slot.displayName}",
+                                    text = "${if (ready) "✓ " else "○ "}${strings.modelSlotName(slot)}",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = colors.fg
                                 )
                                 Text(
-                                    text = slot.hint,
+                                    text = strings.modelSlotHint(slot),
                                     fontSize = 11.sp,
                                     color = colors.fgMuted
                                 )
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             InkOutlineButton(
-                                text = if (ready) "替换" else "导入",
+                                text = if (ready) strings.replaceBtn else strings.importBtn,
                                 onClick = {
                                     pendingSlot = slot
                                     modelPickerLauncher.launch(arrayOf("*/*"))
@@ -242,7 +288,7 @@ fun SettingsScreen(
                 if (ppOcrStatus.totalBytes > 0L) {
                     Spacer(modifier = Modifier.height(8.dp))
                     InkOutlineButton(
-                        text = "清除手机本地导入的模型",
+                        text = strings.clearImportedModelsBtn,
                         onClick = onClearImportedModels,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -254,19 +300,22 @@ fun SettingsScreen(
         item(key = "preferences") {
             InkCard {
                 Text(
-                    text = "图像预处理与界面风格",
+                    text = strings.preprocessAndThemeTitle,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.fg
                 )
                 Spacer(modifier = Modifier.height(10.dp))
 
-                Text("默认纸面增强模式", fontSize = 12.sp, color = colors.fgSecondary)
+                Text(strings.defaultEnhanceLabel, fontSize = 12.sp, color = colors.fgSecondary)
                 Spacer(modifier = Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     PaperEnhanceMode.entries.forEach { mode ->
                         InkChip(
-                            text = mode.label,
+                            text = strings.enhanceModeLabel(mode),
                             selected = defaultEnhanceMode == mode,
                             onClick = { onSelectDefaultEnhanceMode(mode) }
                         )
@@ -282,9 +331,9 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text("深色水墨模式", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = colors.fg)
-                        Text("切换暖白纸感 / 夜间水墨配色", fontSize = 11.sp, color = colors.fgMuted)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(strings.darkThemeTitle, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = colors.fg)
+                        Text(strings.darkThemeSubtitle, fontSize = 11.sp, color = colors.fgMuted)
                     }
                     Switch(
                         checked = darkTheme,
@@ -302,14 +351,14 @@ fun SettingsScreen(
         item(key = "backup") {
             InkCard {
                 Text(
-                    text = "本地 JSON 数据备份",
+                    text = strings.backupTitle,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.fg
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "所有日程与待办均保存在本机 SQLite 数据库中，可随时导出或导入 JSON 备份。",
+                    text = strings.backupDesc,
                     fontSize = 12.sp,
                     color = colors.fgSecondary
                 )
@@ -319,7 +368,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     InkOutlineButton(
-                        text = "导出并复制 JSON",
+                        text = strings.exportCopyJsonBtn,
                         onClick = {
                             onExportBackupJson { json ->
                                 clipboard.setText(AnnotatedString(json))
@@ -329,7 +378,7 @@ fun SettingsScreen(
                         modifier = Modifier.weight(1f)
                     )
                     InkButton(
-                        text = "粘贴 JSON 导入",
+                        text = strings.pasteImportJsonBtn,
                         onClick = { showImportJsonDialog = true },
                         modifier = Modifier.weight(1f)
                     )
@@ -341,14 +390,14 @@ fun SettingsScreen(
         item(key = "privacy") {
             InkCard(backgroundColor = colors.surfaceAlt) {
                 Text(
-                    text = "离线与隐私承诺",
+                    text = strings.privacyTitle,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.fg
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "INKPLAN 不申请网络权限，不接入任何付费大模型或云端 OCR 接口。手写拍照、图像处理、文字识别、智能分条与日程存储全部 100% 在手机本地完成。",
+                    text = strings.privacyBody,
                     fontSize = 12.sp,
                     lineHeight = 18.sp,
                     color = colors.fgSecondary
@@ -361,7 +410,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { exportedJsonPreview = null },
             containerColor = colors.bg,
-            title = { Text("JSON 已复制到剪贴板", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.fg) },
+            title = { Text(strings.jsonCopiedTitle, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.fg) },
             text = {
                 OutlinedTextField(
                     value = json,
@@ -373,7 +422,7 @@ fun SettingsScreen(
                 )
             },
             confirmButton = {
-                InkButton(text = "完成", onClick = { exportedJsonPreview = null })
+                InkButton(text = strings.doneBtn, onClick = { exportedJsonPreview = null })
             }
         )
     }
@@ -385,13 +434,13 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showImportJsonDialog = false },
             containerColor = colors.bg,
-            title = { Text("导入 JSON 备份", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.fg) },
+            title = { Text(strings.importJsonTitle, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.fg) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = jsonInput,
                         onValueChange = { jsonInput = it },
-                        label = { Text("粘贴备份 JSON 内容") },
+                        label = { Text(strings.importJsonLabel) },
                         minLines = 5,
                         maxLines = 8,
                         modifier = Modifier.fillMaxWidth(),
@@ -402,7 +451,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("导入前清空现有待办", fontSize = 12.sp, color = colors.fgSecondary)
+                        Text(strings.clearBeforeImportLabel, fontSize = 12.sp, color = colors.fgSecondary)
                         Switch(
                             checked = replaceExisting,
                             onCheckedChange = { replaceExisting = it },
@@ -416,7 +465,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 InkButton(
-                    text = "确认导入",
+                    text = strings.confirmImportBtn,
                     enabled = jsonInput.trim().isNotEmpty(),
                     onClick = {
                         onImportBackupJson(jsonInput, replaceExisting)
@@ -425,7 +474,7 @@ fun SettingsScreen(
                 )
             },
             dismissButton = {
-                InkOutlineButton(text = "取消", onClick = { showImportJsonDialog = false })
+                InkOutlineButton(text = strings.cancelBtn, onClick = { showImportJsonDialog = false })
             }
         )
     }

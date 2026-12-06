@@ -12,6 +12,7 @@ import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import com.inkplan.handwriting.data.DateUtils
 import com.inkplan.handwriting.data.PaperEnhanceMode
+import com.inkplan.handwriting.i18n.AppLanguage
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.max
@@ -213,7 +214,7 @@ object ImagePreprocessor {
         }.getOrNull()
     }
 
-    fun createDemoHandwrittenPlanBitmap(): Bitmap {
+    fun createDemoHandwrittenPlanBitmap(language: AppLanguage = AppLanguage.ZH_CN): Bitmap {
         val width = 1080
         val height = 1440
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -240,26 +241,59 @@ object ImagePreprocessor {
 
         val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(26, 30, 38)
-            textSize = 52f
+            textSize = 50f
             typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
         }
         val inkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(28, 36, 54)
-            textSize = 46f
+            textSize = 42f
             typeface = Typeface.create(Typeface.SERIF, Typeface.ITALIC)
         }
 
         val todayStr = DateUtils.todayStr()
-        canvas.drawText("$todayStr 今日计划", 136f, 208f, headerPaint)
+        val resolved = language.resolve()
+        val headerTitle = when (resolved) {
+            AppLanguage.ZH_TW -> "$todayStr 今日計畫"
+            AppLanguage.EN -> "$todayStr Daily Plan"
+            AppLanguage.JA -> "$todayStr 今日の予定"
+            else -> "$todayStr 今日计划"
+        }
+        canvas.drawText(headerTitle, 136f, 208f, headerPaint)
 
-        val sampleLines = listOf(
-            "1. 09:00-10:30 产品需求评审会 ★" to -0.8f,
-            "2. 11:00 整理接口文档并发送" to 0.5f,
-            "3. 下午2点半 牙医复诊" to -0.4f,
-            "□ 买牛奶、鸡蛋和全麦面包" to 0.7f,
-            "□ 晚上8点 跑步 5 公里" to -0.6f,
-            "□ 睡前阅读 30 分钟" to 0.3f
-        )
+        val sampleLines = when (resolved) {
+            AppLanguage.ZH_TW -> listOf(
+                "1. 09:00-10:30 產品需求評審會 ★" to -0.8f,
+                "2. 11:00 整理介面文件並發送" to 0.5f,
+                "3. 下午2點半 牙醫複診" to -0.4f,
+                "□ 買牛奶、雞蛋與全麥麵包" to 0.7f,
+                "□ 晚上8點 跑步 5 公里" to -0.6f,
+                "□ 睡前閱讀 30 分鐘" to 0.3f
+            )
+            AppLanguage.EN -> listOf(
+                "1. 9:00 AM - 10:30 AM Team sync ★" to -0.8f,
+                "2. 11:00 Send API design doc" to 0.5f,
+                "3. 2:30 PM Dentist checkup" to -0.4f,
+                "□ Buy milk, eggs and bread" to 0.7f,
+                "□ 8pm Run 5 km" to -0.6f,
+                "□ Read book for 30 mins" to 0.3f
+            )
+            AppLanguage.JA -> listOf(
+                "1. 09:00-10:30 チーム会議 ★" to -0.8f,
+                "2. 11:00 仕様書を整理して送信" to 0.5f,
+                "3. 14:30 歯医者" to -0.4f,
+                "□ 牛乳とパンを買う" to 0.7f,
+                "□ 20:00 ランニング 5km" to -0.6f,
+                "□ 寝る前に30分読書" to 0.3f
+            )
+            else -> listOf(
+                "1. 09:00-10:30 产品需求评审会 ★" to -0.8f,
+                "2. 11:00 整理接口文档并发送" to 0.5f,
+                "3. 下午2点半 牙医复诊" to -0.4f,
+                "□ 买牛奶、鸡蛋和全麦面包" to 0.7f,
+                "□ 晚上8点 跑步 5 公里" to -0.6f,
+                "□ 睡前阅读 30 分钟" to 0.3f
+            )
+        }
 
         var y = 342f
         for ((line, angle) in sampleLines) {

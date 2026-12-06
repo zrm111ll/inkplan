@@ -58,8 +58,7 @@ object BackupCodec {
                     completedAt = completedAt,
                     priority = obj.optInt("priority", TaskPriority.MEDIUM.level)
                         .coerceIn(TaskPriority.LOW.level, TaskPriority.HIGH.level),
-                    category = obj.optString("category", "日程")
-                        .takeIf { it.isNotBlank() } ?: "日程",
+                    category = TaskCategories.normalizeCanonical(obj.optString("category", "日程")),
                     reminderEnabled = obj.optBoolean("reminderEnabled", false),
                     sortOrder = obj.optInt("sortOrder", i),
                     source = obj.optString("source", TaskSource.MANUAL),

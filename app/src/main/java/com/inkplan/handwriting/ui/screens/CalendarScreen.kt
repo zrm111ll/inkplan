@@ -51,6 +51,8 @@ import com.inkplan.handwriting.data.DateUtils
 import com.inkplan.handwriting.data.ScanBatchEntity
 import com.inkplan.handwriting.data.TaskSource
 import com.inkplan.handwriting.data.TodoTaskEntity
+import com.inkplan.handwriting.i18n.LocalAppStrings
+import com.inkplan.handwriting.ocr.OcrEngineUsed
 import com.inkplan.handwriting.ui.components.InkCard
 import com.inkplan.handwriting.ui.components.InkCheckbox
 import com.inkplan.handwriting.ui.components.InkOutlineButton
@@ -76,6 +78,7 @@ fun CalendarScreen(
     onDeleteScanBatch: (ScanBatchEntity) -> Unit
 ) {
     val colors = LocalInkColors.current
+    val strings = LocalAppStrings.current
     val tasksByDate = remember(monthTasks) { monthTasks.groupBy { it.date } }
     val selectedDayTasks = tasksByDate[selectedDate].orEmpty()
 
@@ -98,7 +101,7 @@ fun CalendarScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${displayedMonth.year} 年 ${displayedMonth.monthValue} 月",
+                        text = strings.monthYearFormatter(displayedMonth.year, displayedMonth.monthValue),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.fg
@@ -114,7 +117,7 @@ fun CalendarScreen(
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                contentDescription = "上个月",
+                                contentDescription = strings.cdPrevMonth,
                                 tint = colors.fg,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -129,7 +132,7 @@ fun CalendarScreen(
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = "下个月",
+                                contentDescription = strings.cdNextMonth,
                                 tint = colors.fg,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -143,10 +146,10 @@ fun CalendarScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    StatCell(label = "总待办", value = "$totalCount", modifier = Modifier.weight(1f))
-                    StatCell(label = "已完成", value = "$doneCount", modifier = Modifier.weight(1f))
-                    StatCell(label = "完成率", value = "$ratePct%", modifier = Modifier.weight(1f))
-                    StatCell(label = "手写导入", value = "$ocrCount", modifier = Modifier.weight(1f))
+                    StatCell(label = strings.statTotal, value = "$totalCount", modifier = Modifier.weight(1f))
+                    StatCell(label = strings.statDone, value = "$doneCount", modifier = Modifier.weight(1f))
+                    StatCell(label = strings.statRate, value = "$ratePct%", modifier = Modifier.weight(1f))
+                    StatCell(label = strings.statOcr, value = "$ocrCount", modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -171,21 +174,22 @@ fun CalendarScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = DateUtils.displayDateTitle(selectedDate),
+                            text = DateUtils.displayDateTitle(selectedDate, strings),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.fg
                         )
                         Text(
-                            text = "${selectedDayTasks.size} 条安排",
+                            text = strings.dayItemCountFormat(selectedDayTasks.size),
                             fontSize = 11.sp,
                             color = colors.fgMuted
                         )
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
                     InkOutlineButton(
-                        text = "进入当天管理",
+                        text = strings.enterDayBtn,
                         onClick = { onJumpToTodayTab(selectedDate) }
                     )
                 }
@@ -193,7 +197,7 @@ fun CalendarScreen(
                 if (selectedDayTasks.isEmpty()) {
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "这一天还没有日程或待办。",
+                        text = strings.noTasksThisDay,
                         fontSize = 13.sp,
                         color = colors.fgMuted
                     )
@@ -243,13 +247,13 @@ fun CalendarScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "最近手写扫描记录",
+                    text = strings.recentScansTitle,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.fg
                 )
                 Text(
-                    text = "${scanBatches.size} 条",
+                    text = strings.itemCountFormat(scanBatches.size),
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
                     color = colors.fgMuted
@@ -261,7 +265,7 @@ fun CalendarScreen(
             item(key = "scan_history_empty") {
                 InkCard {
                     Text(
-                        text = "暂无手写扫描记录，点击「拍手写」试试离线识图拆分日程。",
+                        text = strings.noScanHistory,
                         fontSize = 13.sp,
                         color = colors.fgMuted
                     )
@@ -312,6 +316,7 @@ private fun MonthGrid(
     onSelectDate: (String) -> Unit
 ) {
     val colors = LocalInkColors.current
+    val strings = LocalAppStrings.current
     val todayStr = DateUtils.todayStr()
     val firstDay = displayedMonth.atDay(1)
     val leadingBlanks = firstDay.dayOfWeek.value - 1
@@ -320,7 +325,7 @@ private fun MonthGrid(
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            listOf("一", "二", "三", "四", "五", "六", "日").forEach { w ->
+            strings.weekdaysShort.forEach { w ->
                 Box(
                     modifier = Modifier.weight(1f),
                     contentAlignment = Alignment.Center
@@ -403,6 +408,7 @@ private fun ScanBatchCard(
     onDelete: () -> Unit
 ) {
     val colors = LocalInkColors.current
+    val strings = LocalAppStrings.current
     var expanded by remember { mutableStateOf(false) }
 
     val thumb by produceState<ImageBitmap?>(initialValue = null, key1 = batch.imagePath) {
@@ -420,6 +426,11 @@ private fun ScanBatchCard(
         SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(batch.createdAt))
     }
 
+    val engineDisplay = OcrEngineUsed.entries
+        .firstOrNull { it.name == batch.engineUsed || it.displayName == batch.engineUsed }
+        ?.let { strings.engineUsedName(it) }
+        ?: batch.engineUsed
+
     InkCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -428,7 +439,7 @@ private fun ScanBatchCard(
             if (thumb != null) {
                 Image(
                     bitmap = thumb!!,
-                    contentDescription = "扫描缩略图",
+                    contentDescription = strings.cdThumb,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(54.dp)
@@ -440,26 +451,26 @@ private fun ScanBatchCard(
 
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
-                    text = "导入至 ${batch.targetDate}（${batch.itemCount} 条）",
+                    text = strings.importedToDateFormat(batch.targetDate, batch.itemCount),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.fg
                 )
                 Text(
-                    text = "${batch.engineUsed} · $createdText",
+                    text = "$engineDisplay · $createdText",
                     fontSize = 11.sp,
                     color = colors.fgMuted
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = if (expanded) "收起原文" else "查看识别原文",
+                        text = if (expanded) strings.collapseRawText else strings.expandRawText,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         color = colors.fg,
                         modifier = Modifier.clickable { expanded = !expanded }
                     )
                     Text(
-                        text = "查看当天待办 →",
+                        text = strings.jumpToDayBtn,
                         fontSize = 12.sp,
                         color = colors.fgSecondary,
                         modifier = Modifier.clickable(onClick = onJumpToDate)
@@ -469,7 +480,7 @@ private fun ScanBatchCard(
 
             Icon(
                 imageVector = Icons.Default.DeleteOutline,
-                contentDescription = "删除记录",
+                contentDescription = strings.cdDelete,
                 tint = colors.fgMuted,
                 modifier = Modifier
                     .size(28.dp)

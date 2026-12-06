@@ -3,6 +3,8 @@ package com.inkplan.handwriting.ocr
 import android.graphics.Bitmap
 import com.inkplan.handwriting.data.OcrEngineMode
 
+class MissingPpOcrModelException : IllegalStateException("PP-OCR models missing")
+
 class OcrEngineRouter(
     val modelManager: PpOcrModelManager,
     val ppOcrEngine: PpOcrOnnxEngine,
@@ -15,7 +17,7 @@ class OcrEngineRouter(
         return when (mode) {
             OcrEngineMode.PPOCR_ONLY -> {
                 if (!ppStatus.isReady) {
-                    throw IllegalStateException("未检测到 PP-OCR 模型，请先在「设置」导入 det.onnx / rec.onnx / keys.txt，或切换到自动模式使用内置 ML Kit")
+                    throw MissingPpOcrModelException()
                 }
                 val boxes = ppOcrEngine.recognize(bitmap)
                 OcrRecognitionResult(
@@ -47,7 +49,8 @@ class OcrEngineRouter(
                             boxes = boxes,
                             engineUsed = OcrEngineUsed.MLKIT_CHINESE,
                             elapsedMs = System.currentTimeMillis() - start,
-                            fallbackNotice = "PP-OCR 推理异常（${err.message ?: "未知原因"}），已自动切换至内置 ML Kit 离线识别"
+                            fallbackReason = OcrFallbackReason.PPOCR_RUNTIME_ERROR,
+                            fallbackDetail = err.message
                         )
                     }
                 } else {
@@ -56,7 +59,7 @@ class OcrEngineRouter(
                         boxes = boxes,
                         engineUsed = OcrEngineUsed.MLKIT_CHINESE,
                         elapsedMs = System.currentTimeMillis() - start,
-                        fallbackNotice = "未检测到 PP-OCR 模型，已自动使用内置 ML Kit 中文离线引擎"
+                        fallbackReason = OcrFallbackReason.MISSING_PPOCR_MODELS
                     )
                 }
             }

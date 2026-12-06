@@ -3,6 +3,7 @@ package com.inkplan.handwriting.ocr
 import com.inkplan.handwriting.data.TaskPriority
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -28,48 +29,87 @@ object HandwrittenPlanParser {
 
     private val fullDateRegex = Regex("(\\d{4})[-./年](\\d{1,2})[-./月](\\d{1,2})日?")
     private val monthDayZhRegex = Regex("(\\d{1,2})月(\\d{1,2})日?")
-    private val monthDaySlashRegex = Regex("^\\s*(\\d{1,2})/(\\d{1,2})(?=\\s|$|[周星])")
-
-    private val headerTitleTokens = listOf(
-        "今日计划", "每日计划", "日常计划", "待办事项", "待办清单",
-        "今日日程", "今日待办", "计划表", "日程表", "清单", "日程",
-        "DAILY PLAN", "TO DO", "TODO", "PLAN"
+    private val monthDaySlashRegex = Regex("^\\s*(\\d{1,2})/(\\d{1,2})(?=\\s|$|[周週星(（])")
+    private val enMonthPattern =
+        "(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
+    private val enMonthFirstDateRegex = Regex(
+        "\\b$enMonthPattern\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s*,?\\s*(\\d{4}))?\\b",
+        RegexOption.IGNORE_CASE
     )
-    private val weekdayTokenRegex = Regex("(?:星期|周)[一二三四五六日天]|(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*", RegexOption.IGNORE_CASE)
+    private val enDayFirstDateRegex = Regex(
+        "\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+$enMonthPattern(?:\\s*,?\\s*(\\d{4}))?\\b",
+        RegexOption.IGNORE_CASE
+    )
+
+    // Longer tokens first so substring matches don't leave fragments
+    private val headerTitleTokens = listOf(
+        "今日计划", "每日计划", "日常计划", "待办事项", "待办清单", "今日日程", "今日待办", "计划表", "日程表",
+        "今日計畫", "每日計畫", "日常計畫", "待辦事項", "待辦清單", "今日待辦", "計畫表", "待辦", "計畫", "清單",
+        "本日の予定", "今日の予定", "今日のタスク", "やることリスト", "やること", "スケジュール", "予定表", "予定", "タスク",
+        "TODAY'S PLAN", "TODAY PLAN", "TO-DO LIST", "TO DO LIST", "TODO LIST", "DAILY PLAN", "CHECKLIST", "SCHEDULE", "TASKS", "TO DO", "TODO", "PLAN",
+        "清单", "日程", "计划"
+    )
+
+    private val weekdayTokenRegex = Regex(
+        "(?:星期|周|週)[一二三四五六日天]|(?:月|火|水|木|金|土|日)曜日|[\\(（][月火水木金土日][\\)）]|\\b(?:Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)\\b",
+        RegexOption.IGNORE_CASE
+    )
 
     // Bullet / numbering prefixes (never treats HH:mm as a numbered prefix)
     private val listStarterRegex = Regex(
         """^\s*(?:\[\s*[xX✓√]?\s*\]|【\s*[xX✓√]?\s*】|[□☐☑✓√○●◉•·*\-—–]+|\(\d{1,2}\)|（\d{1,2}）|[①②③④⑤⑥⑦⑧⑨⑩]|\d{1,2}[.、)）]|[一二三四五六七八九十]+[、.．)）])\s*"""
     )
 
+    private val periodTokenPattern =
+        "(凌晨|早上|早晨|上午|中午|下午|傍晚|晚上|今晚|午前|午後|朝|昼|夕方|夜|今夜|AM|PM)"
+
     private val leadingTimeHintRegex = Regex(
-        """^\s*(?:凌晨|早上|早晨|上午|中午|下午|傍晚|晚上|今晚)?\s*(?:\d{1,2}\s*[:：]\s*\d{2}|\d{1,2}\s*点)"""
+        """^\s*(?:凌晨|早上|早晨|上午|中午|下午|傍晚|晚上|今晚|午前|午後|朝|昼|夕方|夜|今夜)?\s*(?:\d{1,2}\s*[:：]\s*\d{2}|\d{1,2}\s*[点點时時]|\d{1,2}\s*(?:am|pm)\b)""",
+        RegexOption.IGNORE_CASE
     )
 
-    // 1. Range like 09:00-10:30 or 9：00 ~ 10:30
+    // 1. Range like 09:00-10:30 or 9:00 AM - 10:30 AM
     private val colonTimeRangeRegex = Regex(
-        """(?:(凌晨|早上|早晨|上午|中午|下午|傍晚|晚上|今晚|AM|PM)\s*)?(\d{1,2})\s*[:：]\s*(\d{2})\s*[-~—–至到]\s*(?:(凌晨|早上|早晨|上午|中午|下午|傍晚|晚上|今晚|AM|PM)\s*)?(\d{1,2})\s*[:：]\s*(\d{2})""",
+        """(?:$periodTokenPattern\s*)?(\d{1,2})\s*[:：]\s*(\d{2})\s*(AM|PM)?\s*(?:[-~〜～—–至到]|\s+to\s+)\s*(?:$periodTokenPattern\s*)?(\d{1,2})\s*[:：]\s*(\d{2})\s*(AM|PM)?""",
         RegexOption.IGNORE_CASE
     )
 
-    // 2. Chinese spoken time range like 9点-10点半 or 上午9点半到11点
+    // 2. Chinese / Japanese spoken time range like 9点-10点半 or 午前9時〜10時半
     private val spokenTimeRangeRegex = Regex(
-        """(?:(凌晨|早上|早晨|上午|中午|下午|傍晚|晚上|今晚)\s*)?([0-9零一二两三四五六七八九十]{1,3})\s*[点时]\s*(半|(\d{1,2})分?)?\s*[-~—–至到]\s*(?:(凌晨|早上|早晨|上午|中午|下午|傍晚|晚上|今晚)\s*)?([0-9零一二两三四五六七八九十]{1,3})\s*[点时]\s*(半|(\d{1,2})分?)?"""
+        """(?:(凌晨|早上|早晨|上午|中午|下午|傍晚|晚上|今晚|午前|午後|朝|昼|夕方|夜|今夜)\s*)?([0-9零一二两兩三四五六七八九十]{1,3})\s*[点點时時]\s*(半|(\d{1,2})分?)?\s*[-~〜～—–至到]\s*(?:(凌晨|早上|早晨|上午|中午|下午|傍晚|晚上|今晚|午前|午後|朝|昼|夕方|夜|今夜)\s*)?([0-9零一二两兩三四五六七八九十]{1,3})\s*[点點时時]\s*(半|(\d{1,2})分?)?"""
     )
 
-    // 3. Single HH:mm
-    private val colonSingleTimeRegex = Regex(
-        """(?:(凌晨|早上|早晨|上午|中午|下午|傍晚|晚上|今晚|AM|PM)\s*)?(\d{1,2})\s*[:：]\s*(\d{2})""",
+    // 3. English am/pm range like 9am-11am or 9 AM - 10:30 AM
+    private val ampmHourRangeRegex = Regex(
+        """\b(\d{1,2})(?::(\d{2}))?\s*(AM|PM)\s*(?:[-~〜～—–]|\s+to\s+)\s*(\d{1,2})(?::(\d{2}))?\s*(AM|PM)\b""",
         RegexOption.IGNORE_CASE
     )
 
-    // 4. Single spoken time with period or at start: 上午9点半, 晚上8点, 9点半
-    private val spokenSingleTimeRegex = Regex(
-        """(?:(凌晨|早上|早晨|上午|中午|下午|傍晚|晚上|今晚)\s*)([0-9零一二两三四五六七八九十]{1,3})\s*[点时]\s*(半|(\d{1,2})分?)?|^\s*([0-9零一二两三四五六七八九十]{1,3})\s*[点时]\s*(半|(\d{1,2})分?)?"""
+    // 4. Single HH:mm with optional prefix/suffix period
+    private val colonSingleTimeRegex = Regex(
+        """(?:$periodTokenPattern\s*)?(\d{1,2})\s*[:：]\s*(\d{2})\s*(AM|PM)?""",
+        RegexOption.IGNORE_CASE
     )
 
-    private val priorityStripRegex = Regex("""([★☆‼]+|!{2,3}|\[高\]|【高】|\(高\))""")
-    private val priorityWordPrefixRegex = Regex("""^\s*(?:重要|紧急)\s*[:：\-]\s*""")
+    // 5. Spoken single time like 上午9点半 / 午後2時半 / 9点
+    private val spokenSingleTimeRegex = Regex(
+        """(?:(凌晨|早上|早晨|上午|中午|下午|傍晚|晚上|今晚|午前|午後|朝|昼|夕方|夜|今夜)\s*)([0-9零一二两兩三四五六七八九十]{1,3})\s*[点點时時]\s*(半|(\d{1,2})分?)?|^\s*([0-9零一二两兩三四五六七八九十]{1,3})\s*[点點时時]\s*(半|(\d{1,2})分?)?"""
+    )
+
+    // 6. Single English hour+am/pm like 2pm / 8 AM
+    private val ampmHourSingleRegex = Regex(
+        """\b(\d{1,2})\s*(AM|PM)\b""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val priorityStripRegex = Regex(
+        """([★☆‼]+|!{2,3}|\[(?:高|HIGH)\]|【(?:高|HIGH)】|\((?:高|HIGH)\))""",
+        RegexOption.IGNORE_CASE
+    )
+    private val priorityWordPrefixRegex = Regex(
+        """^\s*(?:重要|紧急|緊急|優先|URGENT|IMPORTANT)\s*[:：\-]\s*""",
+        RegexOption.IGNORE_CASE
+    )
 
     fun parse(
         boxes: List<OcrBox>,
@@ -267,6 +307,22 @@ object HandwrittenPlanParser {
             if (parsed != null) return parsed.format(isoDateFormatter)
         }
 
+        enMonthFirstDateRegex.find(line)?.let { m ->
+            val mo = parseEnglishMonth(m.groupValues[1]) ?: return@let
+            val d = m.groupValues[2].toIntOrNull() ?: return@let
+            val y = m.groupValues[3].toIntOrNull() ?: referenceDate.year
+            val parsed = runCatching { LocalDate.of(y, mo, d) }.getOrNull()
+            if (parsed != null) return parsed.format(isoDateFormatter)
+        }
+
+        enDayFirstDateRegex.find(line)?.let { m ->
+            val d = m.groupValues[1].toIntOrNull() ?: return@let
+            val mo = parseEnglishMonth(m.groupValues[2]) ?: return@let
+            val y = m.groupValues[3].toIntOrNull() ?: referenceDate.year
+            val parsed = runCatching { LocalDate.of(y, mo, d) }.getOrNull()
+            if (parsed != null) return parsed.format(isoDateFormatter)
+        }
+
         if (allowSlashDate) {
             monthDaySlashRegex.find(line)?.let { m ->
                 val mo = m.groupValues[1].toIntOrNull() ?: return@let
@@ -279,16 +335,36 @@ object HandwrittenPlanParser {
         return null
     }
 
+    private fun parseEnglishMonth(token: String): Int? {
+        return when (token.lowercase(Locale.ROOT).take(3)) {
+            "jan" -> 1
+            "feb" -> 2
+            "mar" -> 3
+            "apr" -> 4
+            "may" -> 5
+            "jun" -> 6
+            "jul" -> 7
+            "aug" -> 8
+            "sep" -> 9
+            "oct" -> 10
+            "nov" -> 11
+            "dec" -> 12
+            else -> null
+        }
+    }
+
     private fun isHeaderOnlyRow(line: String): Boolean {
         var remaining = line
         remaining = fullDateRegex.replace(remaining, " ")
         remaining = monthDayZhRegex.replace(remaining, " ")
+        remaining = enMonthFirstDateRegex.replace(remaining, " ")
+        remaining = enDayFirstDateRegex.replace(remaining, " ")
         remaining = monthDaySlashRegex.replace(remaining, " ")
         remaining = weekdayTokenRegex.replace(remaining, " ")
         for (token in headerTitleTokens) {
             remaining = remaining.replace(token, " ", ignoreCase = true)
         }
-        remaining = remaining.replace(Regex("""[\s\-—–·•.:：/\\|()（）\[\]【】]+"""), "")
+        remaining = remaining.replace(Regex("""[\s\-—–·•.:：/\\|()（）\[\]【】,'’]+"""), "")
         return remaining.isEmpty()
     }
 
@@ -296,10 +372,13 @@ object HandwrittenPlanParser {
         var text = rawLine.trim()
         if (text.isBlank()) return null
 
-        // 1. Detect high priority markers
+        val lower = text.lowercase(Locale.ROOT)
         val hasHighMarker = priorityStripRegex.containsMatchIn(text) ||
             text.contains("重要") ||
-            text.contains("紧急")
+            text.contains("紧急") ||
+            text.contains("緊急") ||
+            lower.contains("urgent") ||
+            lower.contains("important")
         val priority = if (hasHighMarker) TaskPriority.HIGH else TaskPriority.MEDIUM
 
         text = priorityStripRegex.replace(text, " ").trim()
@@ -308,7 +387,6 @@ object HandwrittenPlanParser {
 
         if (text.isBlank()) return null
 
-        // 2. Extract time range or single time
         val (startTime, endTime, textWithoutTime) = extractTimeAndStrip(text)
         val cleanedTitle = cleanupTitle(textWithoutTime).ifBlank { cleanupTitle(text) }
         if (cleanedTitle.isBlank()) return null
@@ -333,14 +411,14 @@ object HandwrittenPlanParser {
     )
 
     private fun extractTimeAndStrip(text: String): TimeExtractResult {
-        // Case 1: HH:mm - HH:mm
+        // Case 1: HH:mm - HH:mm (with optional prefix/suffix period)
         colonTimeRangeRegex.find(text)?.let { m ->
-            val p1 = m.groupValues[1]
+            val p1 = m.groupValues[1].ifBlank { m.groupValues[4] }
             val h1 = m.groupValues[2].toIntOrNull()
             val m1 = m.groupValues[3].toIntOrNull()
-            val p2 = m.groupValues[4].ifBlank { p1 }
-            val h2 = m.groupValues[5].toIntOrNull()
-            val m2 = m.groupValues[6].toIntOrNull()
+            val p2 = m.groupValues[5].ifBlank { m.groupValues[8] }.ifBlank { p1 }
+            val h2 = m.groupValues[6].toIntOrNull()
+            val m2 = m.groupValues[7].toIntOrNull()
             val s = formatNormalizedTime(p1, h1, m1)
             val e = formatNormalizedTime(p2, h2, m2)
             if (s != null && e != null) {
@@ -348,7 +426,7 @@ object HandwrittenPlanParser {
             }
         }
 
-        // Case 2: Spoken range like 9点-10点半
+        // Case 2: Spoken range like 9点-10点半 or 午前9時〜10時半
         spokenTimeRangeRegex.find(text)?.let { m ->
             val p1 = m.groupValues[1]
             val h1 = parseChineseOrDigitHour(m.groupValues[2])
@@ -363,9 +441,24 @@ object HandwrittenPlanParser {
             }
         }
 
-        // Case 3: Single HH:mm
+        // Case 3: English AM/PM range like 9am-11am or 9 AM - 10:30 AM
+        ampmHourRangeRegex.find(text)?.let { m ->
+            val h1 = m.groupValues[1].toIntOrNull()
+            val min1 = m.groupValues[2].toIntOrNull() ?: 0
+            val p1 = m.groupValues[3]
+            val h2 = m.groupValues[4].toIntOrNull()
+            val min2 = m.groupValues[5].toIntOrNull() ?: 0
+            val p2 = m.groupValues[6]
+            val s = formatNormalizedTime(p1, h1, min1)
+            val e = formatNormalizedTime(p2, h2, min2)
+            if (s != null && e != null) {
+                return TimeExtractResult(s, e, text.removeRange(m.range))
+            }
+        }
+
+        // Case 4: Single HH:mm
         colonSingleTimeRegex.find(text)?.let { m ->
-            val period = m.groupValues[1]
+            val period = m.groupValues[1].ifBlank { m.groupValues[4] }
             val h = m.groupValues[2].toIntOrNull()
             val min = m.groupValues[3].toIntOrNull()
             val s = formatNormalizedTime(period, h, min)
@@ -374,7 +467,7 @@ object HandwrittenPlanParser {
             }
         }
 
-        // Case 4: Spoken single time like 上午9点半 / 晚上8点 / 9点
+        // Case 5: Spoken single time like 上午9点半 / 午後2時半 / 夜8時 / 9点
         spokenSingleTimeRegex.find(text)?.let { m ->
             val period = m.groupValues[1]
             val rawHour = m.groupValues[2].ifBlank { m.groupValues[5] }
@@ -383,6 +476,16 @@ object HandwrittenPlanParser {
             val h = parseChineseOrDigitHour(rawHour)
             val min = parseMinuteSuffix(rawHalfOrMin, rawMinDigits)
             val s = formatNormalizedTime(period, h, min)
+            if (s != null) {
+                return TimeExtractResult(s, null, text.removeRange(m.range))
+            }
+        }
+
+        // Case 6: Single English hour with AM/PM like 2pm / 8 AM
+        ampmHourSingleRegex.find(text)?.let { m ->
+            val h = m.groupValues[1].toIntOrNull()
+            val p = m.groupValues[2]
+            val s = formatNormalizedTime(p, h, 0)
             if (s != null) {
                 return TimeExtractResult(s, null, text.removeRange(m.range))
             }
@@ -403,7 +506,7 @@ object HandwrittenPlanParser {
         return when (token) {
             "零", "〇" -> 0
             "一" -> 1
-            "二", "两" -> 2
+            "二", "两", "兩" -> 2
             "三" -> 3
             "四" -> 4
             "五" -> 5
@@ -422,15 +525,15 @@ object HandwrittenPlanParser {
         if (rawHour == null || rawMinute == null) return null
         if (rawMinute !in 0..59) return null
         var h = rawHour
-        val p = period.trim().uppercase()
+        val p = period.trim().uppercase(Locale.ROOT)
         when {
-            p in listOf("下午", "傍晚", "晚上", "今晚", "PM") -> {
+            p in listOf("下午", "傍晚", "晚上", "今晚", "午後", "夕方", "夜", "今夜", "PM") -> {
                 if (h in 1..11) h += 12
             }
-            p == "中午" -> {
+            p in listOf("中午", "昼") -> {
                 if (h in 1..10) h += 12
             }
-            p in listOf("凌晨", "早上", "早晨", "上午", "AM") -> {
+            p in listOf("凌晨", "早上", "早晨", "上午", "午前", "朝", "AM") -> {
                 if (h == 12) h = 0
             }
         }
@@ -442,22 +545,43 @@ object HandwrittenPlanParser {
         return text
             .replace(Regex("\\s+"), " ")
             .trim()
-            .trimStart('-', '—', '–', ':', '：', ',', '，', '、', '.', '。')
-            .trimEnd('-', '—', '–', ':', '：', ',', '，')
+            .trimStart('-', '—', '–', '~', '〜', '～', ':', '：', ',', '，', '、', '.', '。')
+            .trimEnd('-', '—', '–', '~', '〜', '～', ':', '：', ',', '，')
             .trim()
     }
 
     private fun inferCategory(title: String): String {
-        val lower = title.lowercase()
+        val lower = title.lowercase(Locale.ROOT)
         return when {
-            listOf("会议", "评审", "汇报", "周报", "日报", "文档", "需求", "客户", "邮件", "加班", "项目", "接口", "沟通", "对齐", "ppt")
-                .any { lower.contains(it) } -> "工作"
-            listOf("学习", "看书", "阅读", "背单词", "英语", "课程", "复习", "练习", "论文", "刷题", "笔记")
-                .any { lower.contains(it) } -> "学习"
-            listOf("跑步", "健身", "运动", "锻炼", "复诊", "牙医", "医院", "体检", "吃药", "睡觉", "散步", "瑜伽", "游泳")
-                .any { lower.contains(it) } -> "健康"
-            listOf("买", "快递", "打扫", "洗", "整理", "做饭", "超市", "菜", "缴费", "理发", "修", "家务")
-                .any { lower.contains(it) } -> "生活"
+            listOf(
+                "会议", "會議", "评审", "評審", "汇报", "匯報", "周报", "週報", "日报", "日報",
+                "文档", "文件", "需求", "客户", "客戶", "邮件", "郵件", "加班", "项目", "專案",
+                "接口", "介面", "沟通", "溝通", "对齐", "對齊", "ppt",
+                "meeting", "sync", "review", "standup", "report", "email", "client", "project", "design", "api", "doc",
+                "会議", "定例", "打ち合わせ", "打合せ", "資料", "仕様", "メール", "仕事", "報告", "送信"
+            ).any { lower.contains(it) } -> "工作"
+
+            listOf(
+                "学习", "學習", "看书", "看書", "阅读", "閱讀", "背单词", "背單字", "英语", "英語",
+                "课程", "課程", "复习", "複習", "练习", "練習", "论文", "論文", "刷题", "刷題", "笔记", "筆記",
+                "study", "read", "book", "english", "course", "lecture", "homework", "practice",
+                "読書", "勉強", "復習", "単語", "ノート"
+            ).any { lower.contains(it) } -> "学习"
+
+            listOf(
+                "跑步", "健身", "运动", "運動", "锻炼", "鍛鍊", "复诊", "複診", "牙医", "牙醫",
+                "医院", "醫院", "体检", "體檢", "吃药", "吃藥", "睡觉", "睡覺", "散步", "瑜伽", "游泳",
+                "run", "running", "gym", "workout", "exercise", "dentist", "doctor", "hospital", "checkup", "yoga", "swim", "walk",
+                "ランニング", "ジム", "歯医者", "病院", "健康", "散歩"
+            ).any { lower.contains(it) } -> "健康"
+
+            listOf(
+                "买", "買", "快递", "快遞", "打扫", "打掃", "洗", "整理", "做饭", "做飯",
+                "超市", "菜", "缴费", "繳費", "理发", "理髮", "修", "家务", "家務",
+                "buy", "shop", "grocery", "groceries", "milk", "bread", "clean", "laundry", "cook", "package", "delivery",
+                "買う", "買い物", "牛乳", "パン", "掃除", "洗濯", "宅配", "荷物"
+            ).any { lower.contains(it) } -> "生活"
+
             else -> "日程"
         }
     }

@@ -3,7 +3,6 @@ package com.inkplan.handwriting.ui.screens
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -19,6 +18,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -79,6 +79,7 @@ import com.inkplan.handwriting.data.OcrEngineMode
 import com.inkplan.handwriting.data.PaperEnhanceMode
 import com.inkplan.handwriting.data.TaskCategories
 import com.inkplan.handwriting.data.TaskPriority
+import com.inkplan.handwriting.i18n.LocalAppStrings
 import com.inkplan.handwriting.ocr.ParsedDraftItem
 import com.inkplan.handwriting.ocr.PpOcrModelStatus
 import com.inkplan.handwriting.ui.ScanUiState
@@ -123,6 +124,7 @@ fun ScanFlowScreen(
     onCommitDrafts: () -> Unit
 ) {
     val colors = LocalInkColors.current
+    val strings = LocalAppStrings.current
     val context = LocalContext.current
 
     var pendingPhotoUri by remember { mutableStateOf<Uri?>(null) }
@@ -144,7 +146,7 @@ fun ScanFlowScreen(
             pendingPhotoUri = uri
             takePictureLauncher.launch(uri)
         } else {
-            Toast.makeText(context, "需要相机权限才能拍照，也可直接从相册选图", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, strings.toastCameraPermDenied, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -184,17 +186,17 @@ fun ScanFlowScreen(
             Column {
                 Text(
                     text = when (scanState) {
-                        ScanUiState.Idle -> "手写计划识别"
-                        is ScanUiState.CropAndEnhance -> "框选与纸面增强"
-                        is ScanUiState.Recognizing -> "正在离线识别"
-                        is ScanUiState.ReviewDraft -> "校对并拆分待办"
+                        ScanUiState.Idle -> strings.scanTitleIdle
+                        is ScanUiState.CropAndEnhance -> strings.scanTitleCrop
+                        is ScanUiState.Recognizing -> strings.scanTitleRecognizing
+                        is ScanUiState.ReviewDraft -> strings.scanTitleReview
                     },
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.fg
                 )
                 Text(
-                    text = "纯本地端侧 OCR · 不上传图片",
+                    text = strings.scanSubtitleOffline,
                     fontSize = 11.sp,
                     color = colors.fgMuted
                 )
@@ -209,7 +211,7 @@ fun ScanFlowScreen(
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,
-                    contentDescription = "关闭",
+                    contentDescription = strings.cdClose,
                     tint = colors.fg,
                     modifier = Modifier.size(18.dp)
                 )
@@ -280,6 +282,7 @@ private fun SourcePickerContent(
     onDemoClick: () -> Unit
 ) {
     val colors = LocalInkColors.current
+    val strings = LocalAppStrings.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -289,14 +292,14 @@ private fun SourcePickerContent(
     ) {
         InkCard {
             Text(
-                text = "选择手写每日计划照片",
+                text = strings.pickerIntroTitle,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = colors.fg
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "支持横线本、方格纸、便签或白纸上的手写计划。识别前可手动框选区域并开启纸面增强去阴影，识别后支持逐条核对、合并、拆分并直接导入为可打勾日程。",
+                text = strings.pickerIntroDesc,
                 fontSize = 13.sp,
                 color = colors.fgSecondary
             )
@@ -307,8 +310,8 @@ private fun SourcePickerContent(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             SourceActionCard(
-                title = "相机拍照",
-                subtitle = "直接拍摄纸质计划",
+                title = strings.cameraTitle,
+                subtitle = strings.cameraSubtitle,
                 icon = {
                     Icon(
                         imageVector = Icons.Default.CameraAlt,
@@ -321,8 +324,8 @@ private fun SourcePickerContent(
                 modifier = Modifier.weight(1f)
             )
             SourceActionCard(
-                title = "从相册选图",
-                subtitle = "导入已拍手写笔记",
+                title = strings.galleryTitle,
+                subtitle = strings.gallerySubtitle,
                 icon = {
                     Icon(
                         imageVector = Icons.Default.PhotoLibrary,
@@ -337,31 +340,31 @@ private fun SourcePickerContent(
         }
 
         InkOutlineButton(
-            text = "使用内置示例手写计划测试流程",
+            text = strings.demoTestBtn,
             onClick = onDemoClick,
             modifier = Modifier.fillMaxWidth()
         )
 
         InkCard(backgroundColor = colors.surfaceAlt) {
             Text(
-                text = "当前识别引擎状态",
+                text = strings.currentEngineStatusTitle,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = colors.fg
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "模式：${ocrEngineMode.label}",
+                text = "${strings.modePrefix}${strings.engineModeLabel(ocrEngineMode)}",
                 fontSize = 12.sp,
                 color = colors.fgSecondary
             )
             Text(
-                text = "PP-OCR ONNX：${ppOcrStatus.sourceLabel}",
+                text = "PP-OCR ONNX：${strings.ppOcrStatusLabel(ppOcrStatus.source)}",
                 fontSize = 12.sp,
                 color = colors.fgSecondary
             )
             Text(
-                text = "ML Kit 中文：已内置于应用（100% 离线可用）",
+                text = strings.mlkitReadyDesc,
                 fontSize = 12.sp,
                 color = colors.fgSecondary
             )
@@ -369,14 +372,14 @@ private fun SourcePickerContent(
 
         InkCard {
             Text(
-                text = "提升手写识别率小技巧",
+                text = strings.tipsTitle,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = colors.fg
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "• 每条计划尽量独立成行，可用 1. / □ / - 或 09:00 开头\n• 拍照尽量正对纸面，避免严重倾斜或反光\n• 框选时只框住需要导入的计划列表区域\n• 有阴影或横线干扰时，试试「纸面增强」或「高对比黑白」",
+                text = strings.tipsBody,
                 fontSize = 12.sp,
                 lineHeight = 19.sp,
                 color = colors.fgSecondary
@@ -423,11 +426,11 @@ private fun CropAndEnhanceContent(
     onRunOcr: () -> Unit
 ) {
     val colors = LocalInkColors.current
+    val strings = LocalAppStrings.current
     val imageBitmap = remember(state.previewBitmap) { state.previewBitmap.asImageBitmap() }
     val density = LocalDensity.current
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Interactive crop canvas
         BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
@@ -457,7 +460,7 @@ private fun CropAndEnhanceContent(
             Box(modifier = Modifier.fillMaxSize()) {
                 Image(
                     bitmap = imageBitmap,
-                    contentDescription = "待识别图片",
+                    contentDescription = strings.cdScanPhoto,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -541,16 +544,11 @@ private fun CropAndEnhanceContent(
                     val cropH = (bottomPx - topPx).coerceAtLeast(1f)
 
                     val dim = Color.Black.copy(alpha = 0.48f)
-                    // Top mask
                     drawRect(dim, Offset(offsetX, offsetY), Size(drawW, (topPx - offsetY).coerceAtLeast(0f)))
-                    // Bottom mask
                     drawRect(dim, Offset(offsetX, bottomPx), Size(drawW, (offsetY + drawH - bottomPx).coerceAtLeast(0f)))
-                    // Left mask
                     drawRect(dim, Offset(offsetX, topPx), Size((leftPx - offsetX).coerceAtLeast(0f), cropH))
-                    // Right mask
                     drawRect(dim, Offset(rightPx, topPx), Size((offsetX + drawW - rightPx).coerceAtLeast(0f), cropH))
 
-                    // Crop rectangle
                     drawRect(
                         color = Color.White,
                         topLeft = Offset(leftPx, topPx),
@@ -558,12 +556,10 @@ private fun CropAndEnhanceContent(
                         style = Stroke(width = 2.dp.toPx())
                     )
 
-                    // Subtle guide grid
                     val guideColor = Color.White.copy(alpha = 0.35f)
                     drawLine(guideColor, Offset(leftPx, topPx + cropH / 3f), Offset(rightPx, topPx + cropH / 3f), 1f)
                     drawLine(guideColor, Offset(leftPx, topPx + cropH * 2f / 3f), Offset(rightPx, topPx + cropH * 2f / 3f), 1f)
 
-                    // Corner handles
                     val handleSize = 10.dp.toPx()
                     listOf(
                         Offset(leftPx, topPx),
@@ -585,13 +581,12 @@ private fun CropAndEnhanceContent(
                             .background(Color.Black.copy(alpha = 0.7f))
                             .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
-                        Text("纸面增强处理中...", color = Color.White, fontSize = 11.sp)
+                        Text(strings.paperProcessingLabel, color = Color.White, fontSize = 11.sp)
                     }
                 }
             }
         }
 
-        // Controls
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -607,33 +602,35 @@ private fun CropAndEnhanceContent(
             ) {
                 SmallToolButton(
                     icon = { Icon(Icons.AutoMirrored.Filled.RotateRight, contentDescription = null, tint = colors.fg, modifier = Modifier.size(16.dp)) },
-                    label = "旋转90°",
+                    label = strings.cropRotate90,
                     onClick = onRotate90,
                     modifier = Modifier.weight(1f)
                 )
                 SmallToolButton(
                     icon = { Icon(Icons.Default.CropFree, contentDescription = null, tint = colors.fg, modifier = Modifier.size(16.dp)) },
-                    label = "全图框选",
+                    label = strings.cropFull,
                     onClick = onResetCropFull,
                     modifier = Modifier.weight(1f)
                 )
                 SmallToolButton(
                     icon = { Icon(Icons.Default.PhotoLibrary, contentDescription = null, tint = colors.fg, modifier = Modifier.size(16.dp)) },
-                    label = "重选图片",
+                    label = strings.cropRepick,
                     onClick = onPickAnother,
                     modifier = Modifier.weight(1f)
                 )
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("纸面处理：", fontSize = 12.sp, color = colors.fgSecondary)
+                Text(strings.paperEnhancePrefix, fontSize = 12.sp, color = colors.fgSecondary)
                 PaperEnhanceMode.entries.forEach { mode ->
                     InkChip(
-                        text = mode.label,
+                        text = strings.enhanceModeLabel(mode),
                         selected = state.enhanceMode == mode,
                         onClick = { onUpdateEnhance(mode) }
                     )
@@ -642,13 +639,13 @@ private fun CropAndEnhanceContent(
 
             val engineLabel = when (ocrEngineMode) {
                 OcrEngineMode.PPOCR_ONLY -> "PP-OCR ONNX"
-                OcrEngineMode.MLKIT_ONLY -> "ML Kit 中文离线"
+                OcrEngineMode.MLKIT_ONLY -> strings.engineNameMlKit
                 OcrEngineMode.AUTO_PPOCR_FIRST ->
-                    if (ppOcrStatus.isReady) "PP-OCR ONNX（自动）" else "ML Kit 中文离线（兜底）"
+                    if (ppOcrStatus.isReady) strings.engineAutoPpOcrTag else strings.engineAutoFallbackTag
             }
 
             InkButton(
-                text = "识别并智能分条（$engineLabel）",
+                text = strings.recognizeAndSplitBtn(engineLabel),
                 enabled = !state.isProcessing,
                 onClick = onRunOcr,
                 modifier = Modifier.fillMaxWidth()
@@ -684,6 +681,7 @@ private fun SmallToolButton(
 @Composable
 private fun RecognizingContent(state: ScanUiState.Recognizing) {
     val colors = LocalInkColors.current
+    val strings = LocalAppStrings.current
     val bmp = remember(state.previewBitmap) { state.previewBitmap.asImageBitmap() }
     Column(
         modifier = Modifier
@@ -694,7 +692,7 @@ private fun RecognizingContent(state: ScanUiState.Recognizing) {
     ) {
         Image(
             bitmap = bmp,
-            contentDescription = "识别预览",
+            contentDescription = strings.cdScanPreview,
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .fillMaxWidth()
@@ -713,7 +711,7 @@ private fun RecognizingContent(state: ScanUiState.Recognizing) {
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = "正在本地提取文字并按行拆分时间与待办...",
+            text = strings.recognizingSubtitle,
             fontSize = 12.sp,
             color = colors.fgMuted
         )
@@ -735,6 +733,7 @@ private fun ReviewDraftContent(
     onCommitDrafts: () -> Unit
 ) {
     val colors = LocalInkColors.current
+    val strings = LocalAppStrings.current
     val croppedImg = remember(state.croppedBitmap) { state.croppedBitmap.asImageBitmap() }
     var zoomPreview by remember { mutableStateOf(false) }
     var showRawText by remember { mutableStateOf(false) }
@@ -748,7 +747,7 @@ private fun ReviewDraftContent(
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
                 top = 12.dp,
@@ -756,7 +755,6 @@ private fun ReviewDraftContent(
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Side-by-side reference photo preview
             item(key = "preview_photo") {
                 InkCard {
                     Row(
@@ -767,7 +765,7 @@ private fun ReviewDraftContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "手写原图对照（点击${if (zoomPreview) "收起" else "放大"}）",
+                            text = strings.reviewPreviewToggle(zoomPreview),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.fgSecondary
@@ -777,7 +775,7 @@ private fun ReviewDraftContent(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "重新框选",
+                                text = strings.rescanCropBtn,
                                 fontSize = 12.sp,
                                 color = colors.fg,
                                 fontWeight = FontWeight.Medium,
@@ -794,7 +792,7 @@ private fun ReviewDraftContent(
                     Spacer(modifier = Modifier.height(8.dp))
                     Image(
                         bitmap = croppedImg,
-                        contentDescription = "裁剪后的手写笔记",
+                        contentDescription = strings.cdCroppedNote,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -805,15 +803,15 @@ private fun ReviewDraftContent(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "${state.engineUsed.displayName} · 耗时 ${state.elapsedMs} ms",
+                        text = strings.engineElapsedFormat(strings.engineUsedName(state.engineUsed), state.elapsedMs),
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         color = colors.fgMuted
                     )
-                    if (!state.fallbackNotice.isNullOrBlank()) {
+                    state.fallbackReason?.let { reason ->
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = state.fallbackNotice,
+                            text = strings.fallbackNoticeText(reason, state.fallbackDetail),
                             fontSize = 11.sp,
                             color = colors.fgSecondary
                         )
@@ -821,11 +819,13 @@ private fun ReviewDraftContent(
                 }
             }
 
-            // Target date selector
             item(key = "target_date") {
                 InkCard {
                     Text(
-                        text = "导入到日期：${DateUtils.displayDateTitle(state.targetDate)}（${state.targetDate}）",
+                        text = strings.importToDateFormat(
+                            DateUtils.displayDateTitle(state.targetDate, strings),
+                            state.targetDate
+                        ),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.fg
@@ -836,17 +836,17 @@ private fun ReviewDraftContent(
                         modifier = Modifier.horizontalScroll(rememberScrollState())
                     ) {
                         InkChip(
-                            text = "今天",
+                            text = strings.todayBtn,
                             selected = state.targetDate == todayStr,
                             onClick = { onUpdateTargetDate(todayStr) }
                         )
                         InkChip(
-                            text = "明天",
+                            text = strings.tomorrowBtn,
                             selected = state.targetDate == tomorrowStr,
                             onClick = { onUpdateTargetDate(tomorrowStr) }
                         )
                         InkChip(
-                            text = "-1天",
+                            text = strings.minusOneDay,
                             selected = false,
                             onClick = {
                                 DateUtils.parseDate(state.targetDate)?.minusDays(1)?.let {
@@ -855,7 +855,7 @@ private fun ReviewDraftContent(
                             }
                         )
                         InkChip(
-                            text = "+1天",
+                            text = strings.plusOneDay,
                             selected = false,
                             onClick = {
                                 DateUtils.parseDate(state.targetDate)?.plusDays(1)?.let {
@@ -867,7 +867,6 @@ private fun ReviewDraftContent(
                 }
             }
 
-            // Draft items header
             item(key = "drafts_header") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -875,7 +874,7 @@ private fun ReviewDraftContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "拆分出的待办条数（共 ${state.drafts.size} 条）",
+                        text = strings.splitCountFormat(state.drafts.size),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.fg
@@ -890,12 +889,11 @@ private fun ReviewDraftContent(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, tint = colors.fg, modifier = Modifier.size(14.dp))
                         Spacer(modifier = Modifier.width(3.dp))
-                        Text("补加一条", fontSize = 11.sp, color = colors.fg)
+                        Text(strings.addDraftBtn, fontSize = 11.sp, color = colors.fg)
                     }
                 }
             }
 
-            // Draft item cards
             itemsIndexed(state.drafts, key = { _, d -> "draft_${d.localId}" }) { index, item ->
                 DraftItemCard(
                     index = index,
@@ -909,7 +907,6 @@ private fun ReviewDraftContent(
                 )
             }
 
-            // Raw OCR text viewer + reparse
             item(key = "raw_ocr") {
                 InkCard(backgroundColor = colors.surfaceAlt) {
                     Row(
@@ -920,7 +917,7 @@ private fun ReviewDraftContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "查看 / 编辑识别原文",
+                            text = strings.rawTextToggle,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.fgSecondary
@@ -944,7 +941,7 @@ private fun ReviewDraftContent(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         InkOutlineButton(
-                            text = "按编辑后文本重新分条",
+                            text = strings.reparseRawBtn,
                             onClick = { onReparseRawText(editableRaw) },
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -953,7 +950,6 @@ private fun ReviewDraftContent(
             }
         }
 
-        // Sticky commit button
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -963,7 +959,7 @@ private fun ReviewDraftContent(
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
             InkButton(
-                text = "导入 $selectedCount 条为可打勾日程/待办",
+                text = strings.importCommitBtn(selectedCount),
                 enabled = selectedCount > 0,
                 onClick = onCommitDrafts,
                 modifier = Modifier.fillMaxWidth()
@@ -995,6 +991,7 @@ private fun DraftItemCard(
     onDelete: () -> Unit
 ) {
     val colors = LocalInkColors.current
+    val strings = LocalAppStrings.current
     val timeText = DateUtils.formatTimeRange(item.startTime, item.endTime)
 
     InkCard(
@@ -1016,7 +1013,7 @@ private fun DraftItemCard(
                 onValueChange = onTitleChange,
                 singleLine = false,
                 maxLines = 3,
-                label = { Text("第 ${index + 1} 条内容") },
+                label = { Text(strings.draftItemLabel(index + 1)) },
                 modifier = Modifier.weight(1f),
                 colors = inkTextFieldColors()
             )
@@ -1036,13 +1033,13 @@ private fun DraftItemCard(
                     .weight(1f)
                     .clickable(onClick = onEditDetail)
             ) {
-                DraftTag(text = timeText ?: "+ 设时间")
-                DraftTag(text = item.category)
+                DraftTag(text = timeText ?: strings.setTimePlaceholder)
+                DraftTag(text = strings.categoryLabel(item.category))
                 if (item.priority == TaskPriority.HIGH) {
-                    DraftTag(text = "高优")
+                    DraftTag(text = strings.tagHighPriority)
                 }
                 if (item.reminderEnabled && item.startTime != null) {
-                    DraftTag(text = "提醒")
+                    DraftTag(text = strings.tagReminder)
                 }
             }
 
@@ -1052,21 +1049,21 @@ private fun DraftItemCard(
             ) {
                 if (index > 0) {
                     Text(
-                        text = "合并↑",
+                        text = strings.mergeUpBtn,
                         fontSize = 11.sp,
                         color = colors.fgSecondary,
                         modifier = Modifier.clickable(onClick = onMergeUp)
                     )
                 }
                 Text(
-                    text = "拆分",
+                    text = strings.splitBtn,
                     fontSize = 11.sp,
                     color = colors.fgSecondary,
                     modifier = Modifier.clickable(onClick = onSplit)
                 )
                 Icon(
                     imageVector = Icons.Default.DeleteOutline,
-                    contentDescription = "移除",
+                    contentDescription = strings.cdDelete,
                     tint = colors.fgMuted,
                     modifier = Modifier
                         .size(20.dp)
@@ -1100,6 +1097,7 @@ private fun DraftDetailDialog(
     onConfirm: (ParsedDraftItem) -> Unit
 ) {
     val colors = LocalInkColors.current
+    val strings = LocalAppStrings.current
     var startText by remember(item) { mutableStateOf(item.startTime.orEmpty()) }
     var endText by remember(item) { mutableStateOf(item.endTime.orEmpty()) }
     var priority by remember(item) { mutableStateOf(item.priority) }
@@ -1113,7 +1111,7 @@ private fun DraftDetailDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.bg,
         title = {
-            Text("设置时间、分类与提醒", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.fg)
+            Text(strings.detailDialogTitle, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.fg)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1121,7 +1119,7 @@ private fun DraftDetailDialog(
                     OutlinedTextField(
                         value = startText,
                         onValueChange = { startText = it },
-                        label = { Text("开始 HH:mm") },
+                        label = { Text(strings.startTimeLabel) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                         colors = inkTextFieldColors()
@@ -1129,7 +1127,7 @@ private fun DraftDetailDialog(
                     OutlinedTextField(
                         value = endText,
                         onValueChange = { endText = it },
-                        label = { Text("结束 HH:mm") },
+                        label = { Text(strings.endTimeLabel) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                         colors = inkTextFieldColors()
@@ -1141,7 +1139,7 @@ private fun DraftDetailDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("到点本地提醒", fontSize = 13.sp, color = colors.fg)
+                    Text(strings.localReminderTitle, fontSize = 13.sp, color = colors.fg)
                     Switch(
                         checked = reminder && normStart != null,
                         onCheckedChange = { if (normStart != null) reminder = it },
@@ -1156,7 +1154,7 @@ private fun DraftDetailDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TaskPriority.entries.forEach { p ->
                         InkChip(
-                            text = p.label,
+                            text = strings.priorityLabel(p),
                             selected = priority == p,
                             onClick = { priority = p }
                         )
@@ -1169,7 +1167,7 @@ private fun DraftDetailDialog(
                 ) {
                     TaskCategories.ALL.forEach { cat ->
                         InkChip(
-                            text = cat,
+                            text = strings.categoryLabel(cat),
                             selected = category == cat,
                             onClick = { category = cat }
                         )
@@ -1179,7 +1177,7 @@ private fun DraftDetailDialog(
         },
         confirmButton = {
             InkButton(
-                text = "确定",
+                text = strings.confirmBtn,
                 onClick = {
                     onConfirm(
                         item.copy(
@@ -1194,7 +1192,7 @@ private fun DraftDetailDialog(
             )
         },
         dismissButton = {
-            InkOutlineButton(text = "取消", onClick = onDismiss)
+            InkOutlineButton(text = strings.cancelBtn, onClick = onDismiss)
         }
     )
 }

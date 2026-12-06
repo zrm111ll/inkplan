@@ -3,6 +3,8 @@ package com.inkplan.handwriting.data
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.inkplan.handwriting.i18n.AppStrings
+import com.inkplan.handwriting.i18n.ZhCnStrings
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -23,6 +25,18 @@ enum class TaskPriority(val level: Int, val label: String, val badge: String) {
 
 object TaskCategories {
     val ALL = listOf("日程", "工作", "学习", "生活", "健康")
+
+    fun normalizeCanonical(raw: String?): String {
+        val cleaned = raw?.trim().orEmpty()
+        return when (cleaned.lowercase()) {
+            "日程", "schedule", "予定" -> "日程"
+            "工作", "work", "仕事" -> "工作"
+            "学习", "學習", "study", "学習" -> "学习"
+            "生活", "life" -> "生活"
+            "健康", "health" -> "健康"
+            else -> if (cleaned in ALL) cleaned else "日程"
+        }
+    }
 }
 
 object TaskSource {
@@ -122,16 +136,16 @@ object DateUtils {
 
     fun weekdayFullZh(date: LocalDate): String = "周${weekdayShortZh(date)}"
 
-    fun displayDateTitle(dateStr: String): String {
+    fun displayDateTitle(dateStr: String, strings: AppStrings = ZhCnStrings): String {
         val date = parseDate(dateStr) ?: return dateStr
         val today = today()
         val tag = when (date) {
-            today -> " · 今天"
-            today.plusDays(1) -> " · 明天"
-            today.minusDays(1) -> " · 昨天"
-            else -> ""
+            today -> strings.todayTag
+            today.plusDays(1) -> strings.tomorrowTag
+            today.minusDays(1) -> strings.yesterdayTag
+            else -> null
         }
-        return "${date.monthValue}月${date.dayOfMonth}日 ${weekdayFullZh(date)}$tag"
+        return strings.dateHeaderFormatter(date, tag)
     }
 
     fun isValidTimeHHmm(value: String?): Boolean {

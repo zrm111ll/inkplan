@@ -10,7 +10,7 @@ directly inside the APK (100% offline, free, Apache-2.0):
 
 You can download them automatically before building by running:
 
-  bash scripts/download_ppocr_models.sh
+  bash android-inkplan/scripts/download_ppocr_models.sh
 
 Note:
 Even without these files bundled, the app works out-of-the-box offline using

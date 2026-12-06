@@ -51,6 +51,7 @@ import com.inkplan.handwriting.data.TaskCategories
 import com.inkplan.handwriting.data.TaskPriority
 import com.inkplan.handwriting.data.TaskSource
 import com.inkplan.handwriting.data.TodoTaskEntity
+import com.inkplan.handwriting.i18n.LocalAppStrings
 import com.inkplan.handwriting.ui.components.InkButton
 import com.inkplan.handwriting.ui.components.InkCard
 import com.inkplan.handwriting.ui.components.InkCheckbox
@@ -94,6 +95,7 @@ fun TodayScreen(
     onOpenScan: () -> Unit
 ) {
     val colors = LocalInkColors.current
+    val strings = LocalAppStrings.current
     var editorTask by remember { mutableStateOf<TodoTaskEntity?>(null) }
     var isEditorOpen by remember { mutableStateOf(false) }
 
@@ -114,13 +116,13 @@ fun TodayScreen(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = onSearchQueryChange,
-                        placeholder = { Text("搜索当天日程或备注...") },
+                        placeholder = { Text(strings.searchPlaceholder) },
                         singleLine = true,
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = "清除",
+                                    contentDescription = strings.cdClear,
                                     tint = colors.fgMuted,
                                     modifier = Modifier
                                         .clickable { onSearchQueryChange("") }
@@ -142,9 +144,9 @@ fun TodayScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = DateUtils.displayDateTitle(selectedDate),
+                                text = DateUtils.displayDateTitle(selectedDate, strings),
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.fg
@@ -162,7 +164,7 @@ fun TodayScreen(
                         ) {
                             if (selectedDate != todayStr) {
                                 InkChip(
-                                    text = "回到今天",
+                                    text = strings.backToToday,
                                     selected = false,
                                     onClick = onGoToday
                                 )
@@ -170,7 +172,7 @@ fun TodayScreen(
                             SmallIconSquareButton(onClick = { onShiftDate(-1) }) {
                                 Icon(
                                     Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                    contentDescription = "前一天",
+                                    contentDescription = strings.cdPrevDay,
                                     tint = colors.fg,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -178,7 +180,7 @@ fun TodayScreen(
                             SmallIconSquareButton(onClick = { onShiftDate(1) }) {
                                 Icon(
                                     Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = "后一天",
+                                    contentDescription = strings.cdNextDay,
                                     tint = colors.fg,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -209,20 +211,20 @@ fun TodayScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "过去还有 ${overdueTasks.size} 项未完成",
+                                    text = strings.overdueCountTitle(overdueTasks.size),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.fg
                                 )
                                 Text(
-                                    text = "可一键顺延到今天继续处理",
+                                    text = strings.overdueSubtitle,
                                     fontSize = 11.sp,
                                     color = colors.fgSecondary
                                 )
                             }
                             Spacer(modifier = Modifier.width(10.dp))
                             InkButton(
-                                text = "顺延到今天",
+                                text = strings.carryOverTodayBtn,
                                 onClick = onCarryOverOverdue
                             )
                         }
@@ -240,7 +242,7 @@ fun TodayScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (totalCount == 0) "今日暂无安排" else "今日完成进度",
+                                text = if (totalCount == 0) strings.noTasksToday else strings.todayProgressLabel,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = colors.fgSecondary
@@ -279,13 +281,13 @@ fun TodayScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         InkChip(
-                            text = "全部",
+                            text = strings.filterAll,
                             selected = selectedCategory == null,
                             onClick = { onSelectCategory(null) }
                         )
                         TaskCategories.ALL.forEach { cat ->
                             InkChip(
-                                text = cat,
+                                text = strings.categoryLabel(cat),
                                 selected = selectedCategory == cat,
                                 onClick = {
                                     onSelectCategory(if (selectedCategory == cat) null else cat)
@@ -293,7 +295,7 @@ fun TodayScreen(
                             )
                         }
                         InkChip(
-                            text = if (hideCompleted) "显示已完成" else "隐藏已完成",
+                            text = if (hideCompleted) strings.showCompleted else strings.hideCompleted,
                             selected = hideCompleted,
                             onClick = onToggleHideCompleted
                         )
@@ -313,24 +315,24 @@ fun TodayScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = "把纸上的每日计划拍下来",
+                                text = strings.emptyTitle,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.fg
                             )
                             Text(
-                                text = "离线 OCR 会自动识别手写字迹与时间，拆分成可打勾的日程待办",
+                                text = strings.emptySubtitle,
                                 fontSize = 12.sp,
                                 color = colors.fgSecondary
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 InkButton(
-                                    text = "拍手写计划",
+                                    text = strings.scanPlanBtn,
                                     onClick = onOpenScan
                                 )
                                 InkOutlineButton(
-                                    text = "+ 手动添加",
+                                    text = strings.manualAddBtn,
                                     onClick = {
                                         editorTask = null
                                         isEditorOpen = true
@@ -346,8 +348,8 @@ fun TodayScreen(
             if (scheduledTasks.isNotEmpty()) {
                 item(key = "header_scheduled") {
                     SectionTitle(
-                        title = "时间日程",
-                        count = scheduledTasks.size
+                        title = strings.sectionScheduled,
+                        countLabel = strings.itemCountFormat(scheduledTasks.size)
                     )
                 }
                 items(scheduledTasks, key = { "sch_${it.id}" }) { task ->
@@ -369,8 +371,8 @@ fun TodayScreen(
             if (checklistTasks.isNotEmpty()) {
                 item(key = "header_checklist") {
                     SectionTitle(
-                        title = "待办清单",
-                        count = checklistTasks.size
+                        title = strings.sectionChecklist,
+                        countLabel = strings.itemCountFormat(checklistTasks.size)
                     )
                 }
                 items(checklistTasks, key = { "chk_${it.id}" }) { task ->
@@ -398,7 +400,7 @@ fun TodayScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             InkOutlineButton(
-                text = "+ 新增待办",
+                text = strings.addTodoBtn,
                 onClick = {
                     editorTask = null
                     isEditorOpen = true
@@ -425,7 +427,7 @@ fun TodayScreen(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "拍手写转待办",
+                        text = strings.scanToTodoBtn,
                         color = colors.invertedFg,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
@@ -472,6 +474,7 @@ private fun WeekStrip(
     onSelectDate: (String) -> Unit
 ) {
     val colors = LocalInkColors.current
+    val strings = LocalAppStrings.current
     val base = DateUtils.parseDate(selectedDate) ?: DateUtils.today()
     val weekStart = base.minusDays((base.dayOfWeek.value - 1).toLong())
     val byDate = remember(weekTasks) { weekTasks.groupBy { it.date } }
@@ -508,7 +511,7 @@ private fun WeekStrip(
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
-                    text = DateUtils.weekdayShortZh(d),
+                    text = strings.weekdayShort(d.dayOfWeek.value),
                     fontSize = 10.sp,
                     color = if (isSelected) colors.invertedFg else colors.fgMuted
                 )
@@ -538,7 +541,7 @@ private fun WeekStrip(
 }
 
 @Composable
-private fun SectionTitle(title: String, count: Int) {
+private fun SectionTitle(title: String, countLabel: String) {
     val colors = LocalInkColors.current
     Row(
         modifier = Modifier
@@ -554,7 +557,7 @@ private fun SectionTitle(title: String, count: Int) {
             color = colors.fgSecondary
         )
         Text(
-            text = "$count 项",
+            text = countLabel,
             fontSize = 11.sp,
             fontFamily = FontFamily.Monospace,
             color = colors.fgMuted
@@ -572,6 +575,7 @@ private fun TaskRowCard(
     onDelete: () -> Unit
 ) {
     val colors = LocalInkColors.current
+    val strings = LocalAppStrings.current
     val priority = TaskPriority.fromLevel(task.priority)
     val timeRange = DateUtils.formatTimeRange(task.startTime, task.endTime)
 
@@ -646,17 +650,17 @@ private fun TaskRowCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                MiniTag(text = task.category)
+                MiniTag(text = strings.categoryLabel(task.category))
                 if (priority == TaskPriority.HIGH) {
-                    MiniTag(text = "高优", emphasized = true)
+                    MiniTag(text = strings.badgeHighPriority, emphasized = true)
                 }
                 if (TaskSource.isOcr(task.source)) {
-                    MiniTag(text = "手写识别")
+                    MiniTag(text = strings.badgeOcrImported)
                 }
                 if (task.reminderEnabled && !task.isDone) {
                     Icon(
                         imageVector = Icons.Default.NotificationsActive,
-                        contentDescription = "已设提醒",
+                        contentDescription = strings.cdReminderActive,
                         tint = colors.fgSecondary,
                         modifier = Modifier.size(13.dp)
                     )
@@ -671,7 +675,7 @@ private fun TaskRowCard(
             if (!task.isDone) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.Redo,
-                    contentDescription = "顺延到明天",
+                    contentDescription = strings.cdPostponeTomorrow,
                     tint = colors.fgMuted,
                     modifier = Modifier
                         .size(28.dp)
@@ -681,7 +685,7 @@ private fun TaskRowCard(
             }
             Icon(
                 imageVector = Icons.Default.DeleteOutline,
-                contentDescription = "删除",
+                contentDescription = strings.cdDelete,
                 tint = colors.fgMuted,
                 modifier = Modifier
                     .size(28.dp)

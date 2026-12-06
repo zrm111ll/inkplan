@@ -50,6 +50,7 @@ import com.inkplan.handwriting.data.DateUtils
 import com.inkplan.handwriting.data.TaskCategories
 import com.inkplan.handwriting.data.TaskPriority
 import com.inkplan.handwriting.data.TodoTaskEntity
+import com.inkplan.handwriting.i18n.LocalAppStrings
 import com.inkplan.handwriting.ui.theme.LocalInkColors
 
 @Composable
@@ -221,6 +222,7 @@ fun TaskEditorSheet(
     onDelete: (() -> Unit)? = null
 ) {
     val colors = LocalInkColors.current
+    val strings = LocalAppStrings.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var title by remember(initialTask) { mutableStateOf(initialTask?.title.orEmpty()) }
@@ -269,14 +271,14 @@ fun TaskEditorSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (initialTask == null) "新建日程 / 待办" else "编辑日程 / 待办",
+                    text = if (initialTask == null) strings.editorTitleNew else strings.editorTitleEdit,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.fg
                 )
                 if (initialTask != null && onDelete != null) {
                     Text(
-                        text = "删除",
+                        text = strings.deleteBtn,
                         color = colors.danger,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
@@ -290,8 +292,8 @@ fun TaskEditorSheet(
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
-                label = { Text("待办内容") },
-                placeholder = { Text("例如：09:30 产品评审会 / 买牛奶") },
+                label = { Text(strings.taskContentLabel) },
+                placeholder = { Text(strings.taskContentPlaceholder) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 colors = inkTextFieldColors()
@@ -299,24 +301,24 @@ fun TaskEditorSheet(
 
             // Date selection
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("日期", fontSize = 12.sp, color = colors.fgSecondary, fontWeight = FontWeight.Medium)
+                Text(strings.dateLabel, fontSize = 12.sp, color = colors.fgSecondary, fontWeight = FontWeight.Medium)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.horizontalScroll(rememberScrollState())
                 ) {
                     InkChip(
-                        text = "今天",
+                        text = strings.todayBtn,
                         selected = date == todayStr,
                         onClick = { date = todayStr }
                     )
                     InkChip(
-                        text = "明天",
+                        text = strings.tomorrowBtn,
                         selected = date == tomorrowStr,
                         onClick = { date = tomorrowStr }
                     )
                     InkChip(
-                        text = "-1天",
+                        text = strings.minusOneDay,
                         selected = false,
                         onClick = {
                             DateUtils.parseDate(date)?.minusDays(1)?.let {
@@ -325,7 +327,7 @@ fun TaskEditorSheet(
                         }
                     )
                     InkChip(
-                        text = "+1天",
+                        text = strings.plusOneDay,
                         selected = false,
                         onClick = {
                             DateUtils.parseDate(date)?.plusDays(1)?.let {
@@ -335,7 +337,7 @@ fun TaskEditorSheet(
                     )
                 }
                 Text(
-                    text = "当前：${DateUtils.displayDateTitle(date)}（$date）",
+                    text = "${strings.currentDatePrefix}${DateUtils.displayDateTitle(date, strings)} ($date)",
                     fontSize = 12.sp,
                     color = colors.fgMuted,
                     fontFamily = FontFamily.Monospace
@@ -345,7 +347,7 @@ fun TaskEditorSheet(
             // Time selection
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "时间段（可选，留空则为纯待办清单）",
+                    text = strings.timeRangeOptionalLabel,
                     fontSize = 12.sp,
                     color = colors.fgSecondary,
                     fontWeight = FontWeight.Medium
@@ -357,7 +359,7 @@ fun TaskEditorSheet(
                     OutlinedTextField(
                         value = startTimeText,
                         onValueChange = { startTimeText = it },
-                        label = { Text("开始 HH:mm") },
+                        label = { Text(strings.startTimeLabel) },
                         placeholder = { Text("09:00") },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
@@ -366,7 +368,7 @@ fun TaskEditorSheet(
                     OutlinedTextField(
                         value = endTimeText,
                         onValueChange = { endTimeText = it },
-                        label = { Text("结束 HH:mm") },
+                        label = { Text(strings.endTimeLabel) },
                         placeholder = { Text("10:30") },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
@@ -386,7 +388,7 @@ fun TaskEditorSheet(
                     }
                     if (startTimeText.isNotBlank() || endTimeText.isNotBlank()) {
                         InkChip(
-                            text = "清空时间",
+                            text = strings.clearTimeBtn,
                             selected = false,
                             onClick = {
                                 startTimeText = ""
@@ -409,12 +411,12 @@ fun TaskEditorSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("到点本地通知提醒", fontSize = 13.sp, color = colors.fg, fontWeight = FontWeight.Medium)
+                    Text(strings.localReminderTitle, fontSize = 13.sp, color = colors.fg, fontWeight = FontWeight.Medium)
                     Text(
                         text = if (normalizedStart != null) {
-                            "将在 $date $normalizedStart 提醒（纯本地闹钟）"
+                            strings.reminderHintWithTime(date, normalizedStart)
                         } else {
-                            "填写有效开始时间（如 09:00）后可开启"
+                            strings.reminderHintNeedTime
                         },
                         fontSize = 11.sp,
                         color = colors.fgMuted
@@ -435,11 +437,11 @@ fun TaskEditorSheet(
 
             // Priority & Category
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("优先级", fontSize = 12.sp, color = colors.fgSecondary, fontWeight = FontWeight.Medium)
+                Text(strings.priorityLabel, fontSize = 12.sp, color = colors.fgSecondary, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TaskPriority.entries.forEach { p ->
                         InkChip(
-                            text = "${p.badge} ${p.label}",
+                            text = "${p.badge} ${strings.priorityLabel(p)}",
                             selected = priority == p,
                             onClick = { priority = p }
                         )
@@ -448,14 +450,14 @@ fun TaskEditorSheet(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("分类", fontSize = 12.sp, color = colors.fgSecondary, fontWeight = FontWeight.Medium)
+                Text(strings.categoryLabelTitle, fontSize = 12.sp, color = colors.fgSecondary, fontWeight = FontWeight.Medium)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.horizontalScroll(rememberScrollState())
                 ) {
                     TaskCategories.ALL.forEach { cat ->
                         InkChip(
-                            text = cat,
+                            text = strings.categoryLabel(cat),
                             selected = category == cat,
                             onClick = { category = cat }
                         )
@@ -466,7 +468,7 @@ fun TaskEditorSheet(
             OutlinedTextField(
                 value = note,
                 onValueChange = { note = it },
-                label = { Text("备注（可选）") },
+                label = { Text(strings.noteOptionalLabel) },
                 minLines = 2,
                 maxLines = 4,
                 modifier = Modifier.fillMaxWidth(),
@@ -480,12 +482,12 @@ fun TaskEditorSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 InkOutlineButton(
-                    text = "取消",
+                    text = strings.cancelBtn,
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f)
                 )
                 InkButton(
-                    text = "保存",
+                    text = strings.saveBtn,
                     enabled = title.trim().isNotEmpty(),
                     onClick = {
                         onSave(

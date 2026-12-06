@@ -116,4 +116,90 @@ class HandwrittenPlanParserTest {
         assertEquals("16:00", result.items[1].startTime)
         assertEquals("取快递", result.items[1].title)
     }
+
+    @Test
+    fun parsesEnglishDailyPlan() {
+        val boxes = listOf(
+            OcrBox("Dec 6 Daily Plan", 100f, 40f, 460f, 80f),
+            OcrBox("1. 9:00 AM - 10:30 AM Team meeting ★", 100f, 120f, 640f, 160f),
+            OcrBox("2. 2pm Dentist appointment", 100f, 200f, 500f, 240f),
+            OcrBox("□ Buy milk and eggs", 100f, 280f, 460f, 320f),
+            OcrBox("- 8pm Running 5km", 100f, 360f, 420f, 400f)
+        )
+
+        val result = HandwrittenPlanParser.parse(boxes, refDate)
+
+        assertEquals("2026-12-06", result.detectedDate)
+        assertEquals(4, result.items.size)
+
+        assertEquals("Team meeting", result.items[0].title)
+        assertEquals("09:00", result.items[0].startTime)
+        assertEquals("10:30", result.items[0].endTime)
+        assertEquals(TaskPriority.HIGH, result.items[0].priority)
+        assertEquals("工作", result.items[0].category)
+
+        assertEquals("Dentist appointment", result.items[1].title)
+        assertEquals("14:00", result.items[1].startTime)
+        assertEquals("健康", result.items[1].category)
+
+        assertEquals("Buy milk and eggs", result.items[2].title)
+        assertNull(result.items[2].startTime)
+        assertEquals("生活", result.items[2].category)
+
+        assertEquals("Running 5km", result.items[3].title)
+        assertEquals("20:00", result.items[3].startTime)
+        assertEquals("健康", result.items[3].category)
+    }
+
+    @Test
+    fun parsesTraditionalChinesePlan() {
+        val boxes = listOf(
+            OcrBox("11月22日 今日計畫", 100f, 40f, 460f, 80f),
+            OcrBox("1. 下午2點半 牙醫複診", 100f, 120f, 480f, 160f),
+            OcrBox("□ 買牛奶與麵包", 100f, 200f, 420f, 240f)
+        )
+
+        val result = HandwrittenPlanParser.parse(boxes, refDate)
+
+        assertEquals("2026-11-22", result.detectedDate)
+        assertEquals(2, result.items.size)
+        assertEquals("牙醫複診", result.items[0].title)
+        assertEquals("14:30", result.items[0].startTime)
+        assertEquals("健康", result.items[0].category)
+        assertEquals("買牛奶與麵包", result.items[1].title)
+        assertEquals("生活", result.items[1].category)
+    }
+
+    @Test
+    fun parsesJapaneseDailyPlan() {
+        val boxes = listOf(
+            OcrBox("12月6日 今日の予定", 100f, 40f, 460f, 80f),
+            OcrBox("1. 午前9時〜10時半 チーム会議 ★", 100f, 120f, 620f, 160f),
+            OcrBox("2. 午後2時半 歯医者", 100f, 200f, 460f, 240f),
+            OcrBox("□ 牛乳を買う", 100f, 280f, 380f, 320f),
+            OcrBox("□ 夜8時 ランニング", 100f, 360f, 420f, 400f)
+        )
+
+        val result = HandwrittenPlanParser.parse(boxes, refDate)
+
+        assertEquals("2026-12-06", result.detectedDate)
+        assertEquals(4, result.items.size)
+
+        assertEquals("チーム会議", result.items[0].title)
+        assertEquals("09:00", result.items[0].startTime)
+        assertEquals("10:30", result.items[0].endTime)
+        assertEquals(TaskPriority.HIGH, result.items[0].priority)
+        assertEquals("工作", result.items[0].category)
+
+        assertEquals("歯医者", result.items[1].title)
+        assertEquals("14:30", result.items[1].startTime)
+        assertEquals("健康", result.items[1].category)
+
+        assertEquals("牛乳を買う", result.items[2].title)
+        assertEquals("生活", result.items[2].category)
+
+        assertEquals("ランニング", result.items[3].title)
+        assertEquals("20:00", result.items[3].startTime)
+        assertEquals("健康", result.items[3].category)
+    }
 }

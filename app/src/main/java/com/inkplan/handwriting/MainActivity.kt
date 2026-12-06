@@ -54,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.inkplan.handwriting.i18n.LocalAppStrings
+import com.inkplan.handwriting.i18n.stringsFor
 import com.inkplan.handwriting.ui.InkPlanViewModel
 import com.inkplan.handwriting.ui.MainTab
 import com.inkplan.handwriting.ui.screens.CalendarScreen
@@ -70,7 +72,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             val vm: InkPlanViewModel = viewModel()
             val isDark by vm.darkTheme.collectAsState()
-            InkPlanTheme(darkTheme = isDark) {
+            val appLanguage by vm.appLanguage.collectAsState()
+            val strings = remember(appLanguage) { stringsFor(appLanguage) }
+            InkPlanTheme(darkTheme = isDark, strings = strings) {
                 InkPlanAppShell(vm = vm, isDark = isDark)
             }
         }
@@ -80,9 +84,11 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun InkPlanAppShell(vm: InkPlanViewModel, isDark: Boolean) {
     val colors = LocalInkColors.current
+    val strings = LocalAppStrings.current
     val context = LocalContext.current
 
     val activeTab by vm.activeTab.collectAsState()
+    val appLanguage by vm.appLanguage.collectAsState()
     val selectedDate by vm.selectedDate.collectAsState()
     val displayedMonth by vm.displayedMonth.collectAsState()
     val tasksForSelectedDate by vm.tasksForSelectedDate.collectAsState()
@@ -188,7 +194,7 @@ private fun InkPlanAppShell(vm: InkPlanViewModel, isDark: Boolean) {
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
                                     Text(
-                                        text = "INKPLAN",
+                                        text = strings.appBrand,
                                         color = colors.fg,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Bold,
@@ -196,7 +202,7 @@ private fun InkPlanAppShell(vm: InkPlanViewModel, isDark: Boolean) {
                                         letterSpacing = 1.6.sp
                                     )
                                     Text(
-                                        text = "手写日程 · 离线识图待办",
+                                        text = strings.appTagline,
                                         color = colors.fgMuted,
                                         fontSize = 11.sp
                                     )
@@ -219,12 +225,12 @@ private fun InkPlanAppShell(vm: InkPlanViewModel, isDark: Boolean) {
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.DocumentScanner,
-                                        contentDescription = "拍手写",
+                                        contentDescription = strings.cdScan,
                                         tint = colors.fg,
                                         modifier = Modifier.size(15.dp)
                                     )
                                     Text(
-                                        text = "拍手写",
+                                        text = strings.scanButtonShort,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.fg
@@ -246,7 +252,7 @@ private fun InkPlanAppShell(vm: InkPlanViewModel, isDark: Boolean) {
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Search,
-                                            contentDescription = "搜索",
+                                            contentDescription = strings.cdSearch,
                                             tint = if (searchVisible) colors.invertedFg else colors.fg,
                                             modifier = Modifier.size(16.dp)
                                         )
@@ -264,7 +270,7 @@ private fun InkPlanAppShell(vm: InkPlanViewModel, isDark: Boolean) {
                                 ) {
                                     Icon(
                                         imageVector = if (isDark) Icons.Default.LightMode else Icons.Default.DarkMode,
-                                        contentDescription = "切换主题",
+                                        contentDescription = strings.cdToggleTheme,
                                         tint = colors.fg,
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -290,6 +296,11 @@ private fun InkPlanAppShell(vm: InkPlanViewModel, isDark: Boolean) {
                                     MainTab.CALENDAR -> Icons.Default.CalendarMonth
                                     MainTab.SETTINGS -> Icons.Default.Tune
                                 }
+                                val label = when (tab) {
+                                    MainTab.TODAY -> strings.tabToday
+                                    MainTab.CALENDAR -> strings.tabCalendar
+                                    MainTab.SETTINGS -> strings.tabSettings
+                                }
                                 Row(
                                     modifier = Modifier
                                         .weight(1f)
@@ -302,13 +313,13 @@ private fun InkPlanAppShell(vm: InkPlanViewModel, isDark: Boolean) {
                                 ) {
                                     Icon(
                                         imageVector = icon,
-                                        contentDescription = tab.label,
+                                        contentDescription = label,
                                         tint = if (selected) colors.invertedFg else colors.fgSecondary,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = tab.label,
+                                        text = label,
                                         fontSize = 13.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (selected) colors.invertedFg else colors.fgSecondary
@@ -372,10 +383,12 @@ private fun InkPlanAppShell(vm: InkPlanViewModel, isDark: Boolean) {
                         MainTab.SETTINGS -> {
                             SettingsScreen(
                                 darkTheme = isDark,
+                                appLanguage = appLanguage,
                                 ocrEngineMode = ocrEngineMode,
                                 defaultEnhanceMode = defaultEnhanceMode,
                                 ppOcrStatus = ppOcrStatus,
                                 onToggleTheme = { vm.toggleTheme() },
+                                onSelectAppLanguage = { vm.setAppLanguage(it) },
                                 onSelectOcrEngineMode = { vm.setOcrEngineMode(it) },
                                 onSelectDefaultEnhanceMode = { vm.setDefaultEnhanceMode(it) },
                                 onImportModelFile = { uri, slot -> vm.importPpOcrModel(uri, slot) },

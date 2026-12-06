@@ -16,6 +16,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.inkplan.handwriting.i18n.AppStrings
+import com.inkplan.handwriting.i18n.LocalAppStrings
+import com.inkplan.handwriting.i18n.ZhCnStrings
 
 @Immutable
 data class InkColors(
@@ -99,6 +102,7 @@ private val InkShapes = Shapes(
 @Composable
 fun InkPlanTheme(
     darkTheme: Boolean,
+    strings: AppStrings = ZhCnStrings,
     content: @Composable () -> Unit
 ) {
     val colors = if (darkTheme) DarkInkColors else LightInkColors
@@ -124,7 +128,10 @@ fun InkPlanTheme(
         )
     }
 
-    CompositionLocalProvider(LocalInkColors provides colors) {
+    CompositionLocalProvider(
+        LocalInkColors provides colors,
+        LocalAppStrings provides strings
+    ) {
         MaterialTheme(
             colorScheme = m3Colors,
             typography = InkTypography,

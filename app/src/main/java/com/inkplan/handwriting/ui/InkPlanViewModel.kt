@@ -14,11 +14,16 @@ import com.inkplan.handwriting.data.PreferencesStore
 import com.inkplan.handwriting.data.ScanBatchEntity
 import com.inkplan.handwriting.data.TaskPriority
 import com.inkplan.handwriting.data.TodoTaskEntity
+import com.inkplan.handwriting.i18n.AppLanguage
+import com.inkplan.handwriting.i18n.AppStrings
+import com.inkplan.handwriting.i18n.stringsFor
 import com.inkplan.handwriting.ocr.HandwrittenPlanParser
 import com.inkplan.handwriting.ocr.ImagePreprocessor
+import com.inkplan.handwriting.ocr.MissingPpOcrModelException
 import com.inkplan.handwriting.ocr.MlKitChineseOcrEngine
 import com.inkplan.handwriting.ocr.OcrEngineRouter
 import com.inkplan.handwriting.ocr.OcrEngineUsed
+import com.inkplan.handwriting.ocr.OcrFallbackReason
 import com.inkplan.handwriting.ocr.ParsedDraftItem
 import com.inkplan.handwriting.ocr.PpOcrModelManager
 import com.inkplan.handwriting.ocr.PpOcrModelStatus
@@ -38,10 +43,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.YearMonth
 
-enum class MainTab(val label: String) {
-    TODAY("今日"),
-    CALENDAR("日历"),
-    SETTINGS("设置")
+enum class MainTab {
+    TODAY,
+    CALENDAR,
+    SETTINGS
 }
 
 sealed interface ScanUiState {
@@ -67,7 +72,8 @@ sealed interface ScanUiState {
         val croppedBitmap: Bitmap,
         val engineUsed: OcrEngineUsed,
         val elapsedMs: Long,
-        val fallbackNotice: String?,
+        val fallbackReason: OcrFallbackReason? = null,
+        val fallbackDetail: String? = null,
         val targetDate: String,
         val drafts: List<ParsedDraftItem>,
         val rawText: String
@@ -93,6 +99,9 @@ class InkPlanViewModel(application: Application) : AndroidViewModel(application)
 
     private val _darkTheme = MutableStateFlow(prefs.darkTheme)
     val darkTheme: StateFlow<Boolean> = _darkTheme.asStateFlow()
+
+    private val _appLanguage = MutableStateFlow(prefs.appLanguage)
+    val appLanguage: StateFlow<AppLanguage> = _appLanguage.asStateFlow()
 
     private val _ocrEngineMode = MutableStateFlow(prefs.ocrEngineMode)
     val ocrEngineMode: StateFlow<OcrEngineMode> = _ocrEngineMode.asStateFlow()
@@ -126,6 +135,8 @@ class InkPlanViewModel(application: Application) : AndroidViewModel(application)
 
     private val _toastMessage = MutableStateFlow<String?>(null)
     val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
+
+    private fun currentStrings(): AppStrings = stringsFor(_appLanguage.value)
 
     val tasksForSelectedDate: StateFlow<List<TodoTaskEntity>> = combine(
         _selectedDate.flatMapLatest { date -> dao.observeTasksByDate(date) },
@@ -176,6 +187,11 @@ class InkPlanViewModel(application: Application) : AndroidViewModel(application)
         val next = !_darkTheme.value
         _darkTheme.value = next
         prefs.darkTheme = next
+    }
+
+    fun setAppLanguage(language: AppLanguage) {
+        _appLanguage.value = language
+        prefs.appLanguage = language
     }
 
     fun setOcrEngineMode(mode: OcrEngineMode) {
@@ -274,7 +290,8 @@ class InkPlanViewModel(application: Application) : AndroidViewModel(application)
                 entity.id
             }
             TaskReminderScheduler.sync(appContext, entity.copy(id = savedId))
-            showToast(if (existing == null) "已添加待办" else "已更新待办")
+            val strings = currentStrings()
+            showToast(if (existing == null) strings.toastAdded else strings.toastUpdated)
         }
     }
 
@@ -297,7 +314,7 @@ class InkPlanViewModel(application: Application) : AndroidViewModel(application)
             val updated = task.copy(date = nextDate)
             dao.updateTask(updated)
             TaskReminderScheduler.sync(appContext, updated)
-            showToast("已顺延至明天 ($nextDate)")
+            showToast(currentStrings().toastPostponed(nextDate))
         }
     }
 
@@ -311,7 +328,7 @@ class InkPlanViewModel(application: Application) : AndroidViewModel(application)
             list.forEach { task ->
                 TaskReminderScheduler.sync(appContext, task.copy(date = today))
             }
-            showToast("已将 ${list.size} 项未完成待办顺延到今天")
+            showToast(currentStrings().toastCarriedOver(list.size))
         }
     }
 
@@ -319,7 +336,7 @@ class InkPlanViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             TaskReminderScheduler.cancel(appContext, task.id)
             dao.deleteTask(task)
-            showToast("已删除")
+            showToast(currentStrings().toastDeleted)
         }
     }
 
@@ -349,7 +366,7 @@ class InkPlanViewModel(application: Application) : AndroidViewModel(application)
                 ImagePreprocessor.decodeBitmapWithExif(appContext, uri)
             }
             if (decoded == null) {
-                showToast("读取图片失败，请重新选择")
+                showToast(currentStrings().toastLoadImageFailed)
                 return@launch
             }
             enterCropStage(decoded, _defaultEnhanceMode.value)
@@ -358,8 +375,9 @@ class InkPlanViewModel(application: Application) : AndroidViewModel(application)
 
     fun loadDemoSample() {
         viewModelScope.launch {
+            val lang = _appLanguage.value.resolve()
             val demo = withContext(Dispatchers.Default) {
-                ImagePreprocessor.createDemoHandwrittenPlanBitmap()
+                ImagePreprocessor.createDemoHandwrittenPlanBitmap(lang)
             }
             enterCropStage(demo, _defaultEnhanceMode.value)
         }
@@ -437,14 +455,15 @@ class InkPlanViewModel(application: Application) : AndroidViewModel(application)
     fun runOcrRecognition() {
         val stage = _scanUiState.value as? ScanUiState.CropAndEnhance ?: return
         lastCropStage = stage
+        val strings = currentStrings()
         val engineMode = _ocrEngineMode.value
         val hint = when (engineMode) {
-            OcrEngineMode.PPOCR_ONLY -> "正在使用 PP-OCR ONNX 离线识别手写文字..."
-            OcrEngineMode.MLKIT_ONLY -> "正在使用内置 ML Kit 中文引擎识别..."
+            OcrEngineMode.PPOCR_ONLY -> strings.recognizingPpOcr
+            OcrEngineMode.MLKIT_ONLY -> strings.recognizingMlKit
             OcrEngineMode.AUTO_PPOCR_FIRST -> if (modelManager.getStatus().isReady) {
-                "正在使用 PP-OCR ONNX 离线识别手写文字..."
+                strings.recognizingPpOcr
             } else {
-                "正在使用内置 ML Kit 中文离线引擎识别..."
+                strings.recognizingMlKit
             }
         }
 
@@ -476,7 +495,7 @@ class InkPlanViewModel(application: Application) : AndroidViewModel(application)
             result.onSuccess { (cropped, recognition, parsed) ->
                 if (recognition.boxes.isEmpty() && parsed.items.isEmpty()) {
                     _scanUiState.value = stage.copy(isProcessing = false)
-                    showToast("未识别到文字，请尝试框选字迹区域或切换「高对比黑白」")
+                    showToast(currentStrings().toastNoTextDetected)
                     return@onSuccess
                 }
 
@@ -496,14 +515,20 @@ class InkPlanViewModel(application: Application) : AndroidViewModel(application)
                     croppedBitmap = cropped,
                     engineUsed = recognition.engineUsed,
                     elapsedMs = recognition.elapsedMs,
-                    fallbackNotice = recognition.fallbackNotice,
+                    fallbackReason = recognition.fallbackReason,
+                    fallbackDetail = recognition.fallbackDetail,
                     targetDate = targetDate,
                     drafts = drafts,
                     rawText = parsed.rawText
                 )
             }.onFailure { err ->
                 _scanUiState.value = stage.copy(isProcessing = false)
-                showToast(err.message ?: "识别失败，请重试")
+                val msg = if (err is MissingPpOcrModelException) {
+                    currentStrings().errorPpOcrMissing
+                } else {
+                    err.message ?: currentStrings().toastRecognizeFailed
+                }
+                showToast(msg)
             }
         }
     }
@@ -609,7 +634,10 @@ class InkPlanViewModel(application: Application) : AndroidViewModel(application)
         val review = _scanUiState.value as? ScanUiState.ReviewDraft ?: return
         val nextId = (review.drafts.maxOfOrNull { it.localId } ?: 0L) + 1L
         _scanUiState.value = review.copy(
-            drafts = review.drafts + ParsedDraftItem(localId = nextId, title = "新待办事项")
+            drafts = review.drafts + ParsedDraftItem(
+                localId = nextId,
+                title = currentStrings().newDraftPlaceholder
+            )
         )
     }
 
@@ -622,14 +650,14 @@ class InkPlanViewModel(application: Application) : AndroidViewModel(application)
             drafts = parsed.items,
             targetDate = parsed.detectedDate ?: review.targetDate
         )
-        showToast("已重新按行拆分 ${parsed.items.size} 条待办")
+        showToast(currentStrings().toastReparsed(parsed.items.size))
     }
 
     fun commitDraftsToTasks() {
         val review = _scanUiState.value as? ScanUiState.ReviewDraft ?: return
         val selected = review.drafts.filter { it.isSelected && it.title.trim().isNotEmpty() }
         if (selected.isEmpty()) {
-            showToast("请至少勾选一条非空待办")
+            showToast(currentStrings().toastSelectAtLeastOne)
             return
         }
 
@@ -640,7 +668,7 @@ class InkPlanViewModel(application: Application) : AndroidViewModel(application)
             val batchId = dao.insertScanBatch(
                 ScanBatchEntity(
                     targetDate = review.targetDate,
-                    engineUsed = review.engineUsed.displayName,
+                    engineUsed = review.engineUsed.name,
                     imagePath = savedPath,
                     rawText = review.rawText,
                     itemCount = selected.size
@@ -670,7 +698,7 @@ class InkPlanViewModel(application: Application) : AndroidViewModel(application)
             setSelectedDate(review.targetDate)
             _activeTab.value = MainTab.TODAY
             closeScanFlow()
-            showToast("已导入 ${entities.size} 条手写日程待办")
+            showToast(currentStrings().toastImportedDrafts(entities.size))
         }
     }
 
@@ -689,9 +717,9 @@ class InkPlanViewModel(application: Application) : AndroidViewModel(application)
                 ppOcrEngine.resetSessions()
                 refreshPpOcrStatus()
                 val mb = String.format("%.1f MB", bytes / (1024f * 1024f))
-                showToast("已导入 ${slot.fileName}（$mb）")
+                showToast(currentStrings().toastModelImported(slot.fileName, mb))
             }.onFailure { err ->
-                showToast(err.message ?: "模型导入失败")
+                showToast(err.message ?: currentStrings().toastModelImportFailed)
             }
         }
     }
@@ -703,7 +731,7 @@ class InkPlanViewModel(application: Application) : AndroidViewModel(application)
             }
             ppOcrEngine.resetSessions()
             refreshPpOcrStatus()
-            showToast("已清除本地导入的 PP-OCR 模型")
+            showToast(currentStrings().toastModelsCleared)
         }
     }
 
@@ -715,7 +743,7 @@ class InkPlanViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
             dao.deleteScanBatch(batch)
-            showToast("已删除该条识别记录")
+            showToast(currentStrings().toastScanBatchDeleted)
         }
     }
 
@@ -746,9 +774,10 @@ class InkPlanViewModel(application: Application) : AndroidViewModel(application)
                 list.zip(ids).forEach { (task, id) ->
                     TaskReminderScheduler.sync(appContext, task.copy(id = id))
                 }
-                showToast("已导入 ${list.size} 条日程与待办")
+                showToast(currentStrings().toastBackupImported(list.size))
             }.onFailure { err ->
-                showToast("导入失败：${err.message ?: "JSON 格式错误"}")
+                val strings = currentStrings()
+                showToast(strings.toastBackupImportFailed(err.message ?: strings.errorUnknown))
             }
         }
     }

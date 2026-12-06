@@ -32,10 +32,11 @@
    - **本地定时提醒**：通过 Android `AlarmManager` + 本地通知在到点时提醒（无后台推送依赖）。
    - **日历与扫描历史**：月历打卡点与月度统计、最近手写扫描批次与识别原文回溯。
    - **JSON 本地备份**：一键导出复制 / 粘贴导入全部待办数据。
+   - **多语言界面与解析**：支持 **跟随系统 / 简体中文 / 繁體中文 / English / 日本語** 实时切换（含桌面应用名多语言适配），并同步支持对应语言的日期、AM/PM、`午前/午後/時/時半` 与分类解析。
 
 ### 下载安装包（预编译 APK）
 
-前往 [GitHub Releases](https://github.com/zrm111ll/inkplan/releases/tag/v1.0.0) 下载 `INKPLAN-handwriting-ocr-v1.0.0.apk`：
+前往 [GitHub Releases](https://github.com/zrm111ll/inkplan/releases/latest) 下载最新 `INKPLAN-handwriting-ocr-v1.1.0.apk`：
 - 支持 **Android 8.0+（API 26+）**
 - 预编译安装包已内置 **PP-OCRv4 ONNX 模型** 与 **Google ML Kit 中文离线引擎**，安装即可纯离线使用
 
@@ -56,6 +57,7 @@
         │   ├── assets/ocr/              # 放置 det.onnx / rec.onnx / keys.txt 即内置到 APK
         │   └── java/com/inkplan/handwriting/
         │       ├── MainActivity.kt
+        │       ├── i18n/                # 多语言配置与界面文案（简中/繁中/EN/JA）
         │       ├── data/                # Room 数据库、偏好设置、JSON 备份编解码
         │       ├── reminder/            # 本地闹钟调度与通知接收器
         │       ├── ocr/                 # 图像增强、PP-OCR ONNX 引擎、ML Kit 引擎、智能分条解析器
@@ -120,10 +122,11 @@ A native Android application (Kotlin + Jetpack Compose + Room) built around **ph
    - **Local Reminders**: Scheduled via Android `AlarmManager` + local notifications (no push service required).
    - **Calendar & Scan History**: Monthly check-in calendar with stats and recent scan history trace-back.
    - **Local JSON Backup**: One-tap export/copy and paste/import for all task data.
+   - **Multi-Language UI & Parser**: Live in-app switching across **Follow System / 简体中文 / 繁體中文 / English / 日本語** (including localized launcher names), plus localized date, AM/PM, Japanese (`午前/午後/時/時半`), and category parsing.
 
 ### Download Prebuilt APK
 
-Download `INKPLAN-handwriting-ocr-v1.0.0.apk` from [GitHub Releases](https://github.com/zrm111ll/inkplan/releases/tag/v1.0.0):
+Download the latest `INKPLAN-handwriting-ocr-v1.1.0.apk` from [GitHub Releases](https://github.com/zrm111ll/inkplan/releases/latest):
 - Requires **Android 8.0+ (API 26+)**
 - Pre-bundled with both **PP-OCRv4 ONNX models** and the **Google ML Kit bundled Chinese engine** for instant offline use
 
@@ -144,6 +147,7 @@ Download `INKPLAN-handwriting-ocr-v1.0.0.apk` from [GitHub Releases](https://git
         │   ├── assets/ocr/              # Place det.onnx / rec.onnx / keys.txt here to bundle into APK
         │   └── java/com/inkplan/handwriting/
         │       ├── MainActivity.kt
+        │       ├── i18n/                # Multi-language localization (ZH-CN/ZH-TW/EN/JA)
         │       ├── data/                # Room database, preferences, JSON backup codec
         │       ├── reminder/            # Local AlarmManager scheduler & notification receiver
         │       ├── ocr/                 # Image preprocessing, PP-OCR ONNX, ML Kit, plan parser
